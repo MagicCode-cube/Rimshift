@@ -1,0 +1,14 @@
+{
+  "name": "rimshift",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node tools/online.cjs && node tools/voice.cjs"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "playwright": "1.64.0"
+  }
+}
