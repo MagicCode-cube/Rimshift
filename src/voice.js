@@ -6,16 +6,16 @@ function createVoice(signal,transmit){
    $('#voiceHud').hidden=$('#voicePanel').hidden=!s;
    if(!s)return;
    const mic=s.error||(!s.node?'语音准备中':s.pending?'等待授权':s.track?'麦克风开':'麦克风关');
-   const ear=s.muted?'已静音对手':s.peer?'对手开麦':'对手关麦';
+   const ear=s.muted?'已静音其他人':s.peers.size?s.peers.size+' 人开麦':'其他人关麦';
    $('#micState').textContent=$('#mic').textContent='V　'+mic;
    $('#earState').textContent=$('#ear').textContent='M　'+ear;
    $('#micState').classList.toggle('green',!!s.track);
-   $('#earState').classList.toggle('blue',s.peer&&!s.muted);
+   $('#earState').classList.toggle('blue',s.peers.size>0&&!s.muted);
    $('#mic').disabled=$('#ear').disabled=!s.node||!!s.failed;
    $('#earState').hidden=$('#ear').hidden=!!s.failed;
  }
  function start(){
-   const s=session={muted:false,peer:false};
+   const s=session={muted:false,peers:new Set()};
    (async()=>{
      try{
        if(!isSecureContext)throw Error();
@@ -85,10 +85,15 @@ function createVoice(signal,transmit){
    if(e.code==='KeyV')toggle();
    if(e.code==='KeyM')mute();
  });
- return {start,stop,peer(on){
-   if(!session)return;
-   session.peer=on;if(!on)session.node?.port.postMessage('reset');draw();
- },receive(data){
-   if(session?.peer&&!session.muted&&data.byteLength===640)session.node?.port.postMessage(data,[data]);
+ function peers(ids){
+   const s=session;if(!s)return;
+   const next=new Set(ids);
+   for(const id of s.peers)if(!next.has(id))s.node?.port.postMessage({drop:id});
+   s.peers=next;draw()
+ }
+ return {start,stop,peers,receive(data){
+   if(!session||session.muted||data.byteLength!==644)return;
+   const id=new DataView(data).getUint32(0,true);
+   if(session.peers.has(id))session.node?.port.postMessage({id,data},[data]);
  }};
 }

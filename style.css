@@ -32,8 +32,43 @@ nav button:is(:hover,:focus-visible),.actions button:is(:hover,:focus-visible){b
 .card:after{content:"";position:absolute;top:0;left:0;height:.32rem;background:var(--lime);width:47%;transform:skew(-32deg)}
 h2{font-size:2.55rem;font-weight:1000;margin:.6rem 0 1rem;transform:skew(-10deg)}
 .rule,#stats{color:#d5d9de;line-height:1.7;margin-bottom:1.3rem;font-size:1rem}
-.row{display:flex;align-items:baseline;gap:1.1rem;margin:.9rem 0}
-.row p{margin:0;color:#cdd4e0;font-size:.96rem;line-height:1.63}.row strong{color:white}.row .green{color:var(--lime)}.row .blue{color:var(--blue)}
+#overlay.reading .card{width:min(65rem,95vw);padding:2rem 2.6rem 1.8rem;--accent:var(--lime)}
+.reading .card:after{background:var(--accent)}
+.reading .eyebrow{color:#b9c8dd}
+.reading #heading{font-size:1.12rem;position:absolute;top:1.75rem;right:13rem;margin:0}
+.reading .actions{position:absolute;right:2.7rem;top:1.25rem;margin:0}
+.reading #resume{min-width:0;height:2.4rem;padding:0 1.4rem;font-size:.9rem;background:#ffffff12;color:var(--cream)}
+.reading #resume:after{display:none}
+.reading #resume:is(:hover,:focus-visible){color:var(--accent)}
+#lesson{display:grid;grid-template-columns:1fr 1fr;gap:2.25rem;margin:1.75rem 0 1.25rem;align-items:center}
+#lesson figure{margin:0;background:radial-gradient(ellipse at top,#233e5c,#0a152a 82%);border:1px solid #7894bf45;position:relative}
+#lesson svg{width:100%;display:block}
+#lesson figcaption{color:#c7daea;font-size:.88rem;padding:.86rem 1rem;background:#081326;text-align:center}
+#lesson article>small{font:bold 1rem Bahnschrift,Arial;color:var(--accent);letter-spacing:.15em}
+#lesson h3{font-size:2.3rem;line-height:1.2;margin:.48rem 0 1.1rem;transform:skew(-8deg)}
+#lesson p span,#lesson aside{text-wrap:pretty}
+#lesson p{display:grid;grid-template-columns:6.5rem 1fr;gap:.65rem;align-items:baseline;font-size:1.04rem;line-height:1.65;margin:0;padding:.75rem 0;border-top:1px solid #97b0c32e;color:#dae5f2}
+#lesson kbd{justify-self:start;min-width:4.8rem;padding:.23rem .55rem}
+#lesson aside{padding:.7rem 1rem;border-left:.23rem solid var(--accent);background:#ffffff09;color:#e0ebff;line-height:1.6;font-size:.98rem;margin-top:.6rem}
+#lesson aside b{color:var(--accent);margin-right:.6rem}
+.book-nav,#chapters{display:flex;align-items:center;justify-content:space-between}
+.book-nav{border-top:1px solid #8ea4c744;padding-top:1.15rem}
+#guide button{font-weight:900;transform:skew(-8deg);background:#23334c;height:2.95rem;min-width:9rem}
+#guide button:disabled{opacity:.32;cursor:default}
+#chapters{gap:.26rem}
+#chapters button{min-width:2.18rem;height:2.18rem;color:#b6c7de;font:700 .92rem Bahnschrift,Arial}
+#guide #guideNext,#chapters [aria-current=step]{background:var(--accent);color:var(--ink)}
+#guide button:enabled:is(:hover,:focus-visible){background:var(--cream);color:var(--ink)}
+@media(max-width:730px){
+ #overlay.reading .card{padding:1.6rem}
+ #lesson{grid-template-columns:1fr;gap:1.25rem}
+ #lesson figure{width:min(100%,28rem);margin:auto}
+ .reading .eyebrow{visibility:hidden}
+ .reading #heading{left:2rem;right:auto}
+ .reading .actions{top:1rem}
+ .book-nav{flex-wrap:wrap;row-gap:.75rem}
+ #chapters{order:-1;width:100%;justify-content:center;flex-wrap:wrap}
+}
 kbd{display:inline-block;transform:skew(-9deg);font:bold .93rem Arial,"Microsoft YaHei";background:var(--cream);color:var(--ink);min-width:4rem;padding:.28rem .4rem;text-align:center}
 .actions{display:flex;gap:.4rem;margin-top:1.45rem}.actions button{justify-content:center;height:3.15rem;min-width:10rem;margin:0;background-color:#263249}.actions .main{background:var(--lime)}
 #hud{pointer-events:none;text-shadow:0 2px 5px #0e0e21c9;font-weight:800}
@@ -111,3 +146,128 @@ button:disabled{opacity:.62}
 #voicePanel{margin:.75rem 0;flex-wrap:wrap}
 #voicePanel button{color:var(--lime);background:#060e1e}
 #voiceHelp{color:#ffe089;line-height:1.6}
+
+#hud.defend #tell,#hud.defend #keys b,#hud.defend #drive .bolt,#hud.defend #drive small{color:var(--blue)}
+#pressure{position:absolute;right:4%;bottom:4.8%;color:#fff6db;font-size:.8rem;letter-spacing:.09em;transform:skew(-10deg);padding:.28rem .48rem;background:#10152ee6}
+#pressure i{display:inline-block;width:6rem;height:.57rem;margin-left:.45rem;background:#ffac52;transform-origin:left}
+#pressure.critical{color:#ffac52;box-shadow:0 0 .65rem #ff863877}
+#pressure.critical i{background:#ff6039}
+#hud.air #pressure{opacity:.2}
+@media(max-aspect-ratio:7/5){#pressure{bottom:calc(4% + 3rem)}}
+
+#roomInfo,#watchHud,#rotation,.courtTag{position:absolute;background:#0b1529e6;font-weight:800}
+#roomInfo{right:3.4%;top:9%;padding:.35rem .75rem;font-size:.8rem}
+#roster{font-size:.98rem;color:#92e7ff;line-height:1.8;max-height:7rem;overflow:auto;margin-bottom:1rem}
+#hud.watching #ink{opacity:.8}
+#hud.watching :is(#rush,#wipe,#aim,#tell,#feedback,#result,#pressure,#controls){display:none}
+#hud.watching #score,#hud.watching #target{opacity:1}
+#watchHud,#rotation{left:50%;transform:translateX(-50%);text-align:center;padding:.85rem 1.4rem;white-space:nowrap}
+#watchHud{bottom:4%;border-left:.3rem solid var(--blue)}
+#watchHud b{color:var(--blue);margin-right:1.25rem}
+#watchHud div{margin-top:.45rem;font-size:.86rem;color:#d4def1}
+#rotation{top:31%;border-bottom:.26rem solid var(--lime);font-size:1.25rem;z-index:5}
+.courtTag{display:none;transform:translate(-50%,-100%) skew(-9deg);padding:.22rem .6rem;font-size:.84rem;color:var(--lime)}
+#hud.watching .courtTag{display:block}
+.courtTag.seat1{color:#ff9067}
+#watchCall{position:absolute;left:50%;bottom:17%;transform:translateX(-50%) skew(-8deg);background:#081328ed;color:var(--lime);font-weight:900;padding:.4em 1em;border-left:.25em solid currentColor;font-size:clamp(14px,1.45vw,28px);white-space:nowrap}
+#watchCall.defense{color:#73eeff}
+#watchCall.result{font-size:clamp(18px,2vw,36px)}
+#hud.watching #watchHud{bottom:2%;padding:.45rem 1rem}
+#watchHud div{font-size:clamp(9px,1.12vw,16px)}
+@media(max-width:550px){#watchHud div{white-space:normal;width:85vw}}
+dialog.card{border:0;color:var(--cream)}
+dialog::backdrop,#club{background:#050a1ac9;backdrop-filter:blur(8px)}
+#club{display:grid;place-items:center}
+#username{display:block;width:100%;color:white;font:inherit;font-size:1.25rem;font-weight:700;padding:.9rem;background:var(--ink);border:1px solid #60728b;margin:.55rem 0;user-select:text}
+#avatars{border:0;padding:0;display:flex;justify-content:space-between;margin:1.35rem 0}
+#avatars legend{margin-bottom:.7rem}
+#avatars label{position:relative;cursor:pointer;aspect-ratio:1}
+#avatars label:focus-within{outline:2px solid white}
+#avatars input{position:absolute;opacity:0}
+#editProfile{font-weight:800;font-size:1rem;color:var(--lime)}
+.clubTitle,#members>div{display:flex;align-items:center;gap:.65rem}
+.clubTitle{justify-content:space-between}
+.clubTitle h2{margin:.85rem 0;font-size:1.65rem}
+#club #invite{display:inline;font-size:2rem;letter-spacing:.08em}
+#count,#summary{font-size:.95rem;color:var(--blue)}
+#members{margin:1rem 0;max-height:31vh;overflow:auto}
+#members>div{padding:.6rem .85rem;border-left:.22rem solid #5c6a7b;background:#101a2e;margin:.2rem 0}
+#members>div:nth-child(-n+2){border-color:var(--lime);background:#243754}
+#members strong{flex:1;overflow-wrap:anywhere}
+#members small{min-width:4.7rem;color:#a7bfd6}
+#members span{font-size:1.48rem}
+#members em{font-size:.85rem;font-style:normal}
+#instruction{line-height:1.5;font-weight:700}
+#club .actions{margin-top:.8rem;flex-wrap:wrap}
+#quitRoom{color:#ffb79b;font-size:.9rem;padding:.45rem 0}
+#clubAudio .options{justify-content:flex-start}
+#score .team{width:clamp(9rem,18vw,15rem);padding:0 .8rem;gap:.65rem}
+.playerName{font-size:.93rem;overflow-wrap:anywhere;line-height:1.15;max-height:2.4em;text-align:center}
+#roomInfo{top:12%}
+#profile .note{line-height:1.5}
+#confirmLeave button{white-space:nowrap}
+@media(max-width:900px){#roomInfo{top:15%}.playerName{font-size:.8rem}}
+
+/* West Coast player pass. The same atlas is used on every room surface. */
+#profile{padding:0;width:min(60rem,94vw);background:linear-gradient(125deg,#253454,#0c1428 74%);clip-path:polygon(0 0,calc(100% - 2rem) 0,100% 2rem,100% 100%,2rem 100%,0 calc(100% - 2rem))}
+#profile:after{left:auto;right:0;width:27%;background:repeating-linear-gradient(-60deg,var(--lime) 0 .7rem,transparent .7rem 1rem)}
+#profile::backdrop{background:linear-gradient(115deg,#230f209e,#070c1dbf);backdrop-filter:blur(7px)}
+#identity{display:grid;grid-template-columns:44% 56%;position:relative}
+.portrait{display:block;flex:none;aspect-ratio:1;background:#19253a url("vendor/players.png") var(--x) var(--y)/300% 200% no-repeat}
+#pass{position:relative;background:#070e1f;overflow:hidden;isolation:isolate}
+#portrait{width:100%;position:absolute;top:0;left:0}
+#pass:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#070e1f 0%,#070e1ff5 13%,transparent 42%);pointer-events:none}
+.passLabel,.passName{position:absolute;left:0;right:0;z-index:1}
+.passLabel{top:0;display:flex;justify-content:space-between;align-items:start}
+.passLabel b,.passLabel>span{font:italic 1000 1.28rem Arial;letter-spacing:-.07em;background:#0b1226;padding:.65rem 1.4rem .65rem 1rem;clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}
+.passLabel b span{color:var(--lime)}
+.passLabel>span{margin:1rem .9rem 0 0;transform:rotate(6deg);background:var(--lime);color:var(--ink);padding:.22rem .55rem;clip-path:none;font-size:1rem;letter-spacing:0}
+.passName{bottom:1.8rem;left:1.95rem;right:1.25rem;transform:rotate(-4deg) skew(-10deg)}
+.passName small{font:900 .75rem Arial;letter-spacing:.16em;color:var(--lime)}
+.passName strong{display:block;font-size:2.7rem;line-height:1.35;font-weight:1000;overflow-wrap:anywhere;text-shadow:.12rem .17rem #ff512c}
+.passName strong.long{font-size:1.75rem}
+#playerFields{padding:2.3rem 2.35rem 2rem;min-width:0}
+#playerFields .eyebrow{color:var(--lime);font-size:.72rem}
+#profileTitle{margin:.42rem 0 1.35rem;font-size:2.35rem;line-height:1.25}
+#playerFields label,#avatars legend{font-weight:800;font-size:.95rem}
+.nameRow{display:flex;gap:.42rem;margin-top:.55rem}
+#username{margin:0;min-width:0;height:3.2rem;border:1px solid #46556f;background:#070f22;caret-color:var(--lime)}
+#username:focus{outline:1px solid var(--lime)}
+#username::selection{background:#466120;color:#fff}
+#shuffleName{display:flex;align-items:center;justify-content:center;gap:.46rem;white-space:nowrap;font-size:.93rem;font-weight:800;color:var(--lime);background:#25344c;padding:0 .93rem}
+#shuffleName:hover,#shuffleName:focus-visible{color:var(--ink);background:var(--lime)}
+#shuffleName svg{width:1.17rem;height:1.17rem}
+#nameHint{margin-top:.5rem;font-size:.8rem;color:#aebdd5}
+#profile:has([aria-invalid=true]) #nameHint{color:#ff9476}
+#avatars{margin:1.4rem 0 0;gap:.45rem;min-width:0}
+#avatars label{flex:1;min-width:0;display:block;border-radius:0;border:0;background:none}
+#avatars label .portrait{width:100%;filter:saturate(.82);transition:transform .16s,filter .16s}
+#avatars label:hover .portrait{transform:translateY(-.18rem);filter:none}
+#avatars label:has(:checked){background:none;outline:2px solid var(--lime);outline-offset:2px}
+#avatars label:has(:checked) .portrait{filter:none}
+#avatars label:has(:checked):after{content:"✓";position:absolute;bottom:0;right:0;background:var(--lime);color:var(--ink);font:1000 .8rem Arial;padding:.1rem .22rem}
+#avatars input{inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+#profile .actions{margin-top:1.7rem}
+#profile .actions button{min-width:6rem;font-weight:900}
+#saveProfile{flex:1;font-size:1.13rem}
+#editProfile{display:flex;align-items:center;gap:.65rem;background:#0b152ac9;padding:.28rem .7rem .28rem .28rem}
+#editProfile .portrait,#members .portrait{width:2.35rem;border-radius:50%;box-shadow:0 0 0 1px #fffa}
+#editProfile:hover,#editProfile:focus-visible{outline:1px solid var(--lime)}
+@media(max-width:660px){
+ #profile{width:min(36rem,94vw)}
+ #identity{display:block}
+ #pass{height:13rem}
+ .passLabel{left:44%;align-items:center;top:.85rem}
+ .passLabel b{background:none;font-size:1rem;padding:0;clip-path:none}
+ .passLabel>span{margin:0 .7rem 0 0;font-size:.8rem}
+ #portrait{width:14rem}
+ #pass:after{background:linear-gradient(90deg,transparent 20%,#070e1f 43%)}
+ .passName{left:44%;bottom:2rem;right:.7rem}
+ .passName small{font-size:.66rem}
+ .passName strong{font-size:1.8rem}
+ .passName strong.long{font-size:1.2rem}
+ #playerFields{padding:1.5rem}
+ #playerFields .eyebrow{display:none}
+ #profileTitle{font-size:1.9rem;margin:.1rem 0 1rem}
+ #shuffleName{padding:0 .6rem}
+}

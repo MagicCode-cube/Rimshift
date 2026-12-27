@@ -1,5 +1,5 @@
 // Coastline #7. Positions are in metres. All pose input is relative to the athlete.
-window.createRival=function(){
+window.createRival=function(away=false){
   const T=THREE, v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z), pi=Math.PI;
   const {sin,cos,sqrt,max,min,abs}=Math, clamp=x=>max(0,min(1,x)), smooth=x=>(x=clamp(x),x*x*(3-2*x));
   const skin=0xa8583f, flush=0x90412e, lip=0x6a2c28, shade=0x77382c,
@@ -55,7 +55,7 @@ window.createRival=function(){
   // Jersey print wraps around the actual cut of the fabric.
   const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=768;
   const ctx=canvas.getContext('2d'), grad=ctx.createLinearGradient(0,0,0,768);
-  grad.addColorStop(0,'#38327f');grad.addColorStop(.58,'#292458');grad.addColorStop(1,'#181832');
+  grad.addColorStop(0,away?'#ff6838':'#38327f');grad.addColorStop(.58,away?'#ba3225':'#292458');grad.addColorStop(1,away?'#671b24':'#181832');
   ctx.fillStyle=grad;ctx.fillRect(0,0,1536,768);
   for(let i=0;i<1536;i+=6)for(let y=0;y<768;y+=6){
     ctx.fillStyle='rgba(0,0,0,.24)';ctx.fillRect(i+(y%12)/2,y,2,3)
@@ -227,7 +227,7 @@ window.createRival=function(){
   }
   const ball=v(), caught=v(), grip=v(), hip=v(), ankle=v(), shoulder=v(), wrist=v(), pole=v(), gatherRot=new T.Quaternion(), tempRot=new T.Quaternion();
   let step=0;
-  function pose({t=0,dt=0,speed=0,side=0,defend=false,dribble=.5,hand=-1,gather=0,release=0,jump=0,parry=0,stun=0,dash=0,steal=0,slip=0,swipe=null}={}){
+  function pose({t=0,dt=0,speed=0,side=0,defend=false,dribble=.5,hand=-1,gather=0,release=0,jump=0,parry=0,raised=0,stun=0,dash=0,steal=0,slip=0,swipe=null}={}){
     speed=clamp(speed);side=min(1,max(-1,side));hand=min(1,max(-1,hand));dribble=clamp(dribble);
     const load=smooth(gather), follow=smooth(release), shoot=max(load,follow),
           lift=smooth(jump/.23), extended=max(lift,follow,load**3), crouch=1-extended,
@@ -266,7 +266,7 @@ window.createRival=function(){
       shoulder.set(.213*s,.51,0).applyQuaternion(body.quaternion).add(body.position);
       const y=shoulder.y;
       if(defend){
-        const challenge=max(steal,parry), up=clamp(lift+parry*.46+steal*.04);
+        const challenge=max(steal,parry), up=clamp(raised+lift+parry*.46+steal*.04);
         wrist.set(bx+s*(.747-.236*challenge-.173*lift-.11*stun),
           y-.205+.06*s+.045*s*breath+.714*up+.111*challenge-.326*stun,
           .263+.102*run*s*swing+.277*challenge+.05*lift-.38*stun);

@@ -322,7 +322,8 @@ window.createGear = function () {
     }
     return event;
   }
-  return {hoop,makeBall,step,animate};
+  function swish(){netMoved=true;bloom=1;impulse.set(0,-.91,0)}
+  return {hoop,makeBall,step,animate,swish};
 };
 
 

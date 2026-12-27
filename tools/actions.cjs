@@ -9,6 +9,7 @@ process.chdir(path.join(__dirname,'..'));
  // Use the real scene and real steps. Only replace scheduling and supply deterministic input.
  await page.route('**/game.js',route=>route.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/game.js','utf8').replace('requestAnimationFrame(frame);\n});\n})();',`window.qa={run(s){return eval(s)},advance(s){while(s>.000001){let n=Math.min(s,1/60);freeze=0;frame(last+n*1000);s-=n}frame(last)}};frame(0);});})();`).replace('window.ready=true;requestAnimationFrame(frame)','window.ready=true')}));
  await page.goto(url.pathToFileURL(path.resolve('index.html')).href);
+ await require('./room-ui.cjs').profile(page,'离线球员');
  const qa=s=>page.evaluate(s=>window.qa.run(s),s);
  const snap=async(name,n)=>{await qa('qa.advance('+n+')');await page.waitForTimeout(170);await page.screenshot({path:'shots/'+name+'.jpg',quality:94})};
  await page.click('#play');

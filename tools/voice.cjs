@@ -1,3 +1,4 @@
+const ui=require('./room-ui.cjs');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),server=require('../server.cjs');
 const {spawn}=require('node:child_process');
@@ -15,7 +16,7 @@ const {once}=require('node:events');
  guest.stdin.end(url+'\n');
  browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-renderer-backgrounding']});
  const errors=[];
- const pages=await Promise.all([url,await address].map(async host=>{
+ const pages=await Promise.all([url,await address].map(async(host,index)=>{
    const p=await browser.newPage({viewport:{width:800,height:540}});
    p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
    await p.addInitScript(()=>{
@@ -34,11 +35,11 @@ const {once}=require('node:events');
        return Math.max(...samples.map(Math.abs));
      };
    });
-   await p.goto(host);await p.waitForFunction(()=>window.ready);await p.click('#online');return p;
+   await p.goto(host);await p.waitForFunction(()=>window.ready);await ui.profile(p,'球员'+index);await p.click('#online');return p;
  }));
  const [a,b]=pages;
  await a.click('#create');await a.waitForSelector('#invite:visible');
- await b.fill('#code',await a.textContent('#invite'));await b.click('#join');
+ await b.fill('#code',await a.textContent('#invite'));await b.click('#join');await b.waitForSelector('#club:visible');await ui.start(a,b);
  await Promise.all(pages.map(p=>p.waitForFunction(()=>window.meter&&meter.context.state==='running')));
  for(const p of pages)assert.equal(await p.evaluate(()=>!!window.micTrack),false);
  await a.keyboard.press('v');await b.keyboard.press('v');
@@ -50,7 +51,8 @@ const {once}=require('node:events');
  await b.click('#ear');await b.waitForFunction(()=>level()>.001);
  await a.click('#mic');await b.waitForFunction(()=>document.querySelector('#ear').textContent.includes('关麦'));
  assert.equal(await a.evaluate(()=>micTrack.readyState),'ended');
- await a.click('#back');await b.waitForSelector('#lobby:visible');
+ await a.click('#back');await a.click('#quit');await b.waitForSelector('#club:visible');
+ await b.click('#quitRoom');await b.click('#quit');
  await b.waitForFunction(()=>micTrack.readyState==='ended'&&meter.context.state==='closed');
  assert.deepEqual(errors,[]);console.log('Mute, unmute, mic stop, disconnect OK');
  }finally{await browser?.close();guest.kill();server.close()}

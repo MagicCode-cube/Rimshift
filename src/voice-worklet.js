@@ -2,14 +2,20 @@
 class CourtVoice extends AudioWorkletProcessor{
  constructor(){
    super();
-   this.queue=[];this.offset=0;this.playing=false;
+   this.streams=new Map();
    this.input=new Int16Array(320);this.used=0;
    this.port.onmessage=({data})=>{
-     if(data==='reset'){this.queue=[];this.offset=0;this.playing=false;return}
+     if(data==='reset'){this.streams.clear();return}
      if(data==='stop'){this.used=0;return}
-     if(this.queue.length>=6){this.queue.shift();this.offset=0}
-     this.queue.push(new Int16Array(data));
-     if(this.queue.length>=2)this.playing=true;
+     if(data.drop!==undefined){this.streams.delete(data.drop);return}
+     let stream=this.streams.get(data.id);
+     if(!stream){
+       stream={queue:[],offset:0,playing:false};
+       this.streams.set(data.id,stream);
+     }
+     if(stream.queue.length>=6){stream.queue.shift();stream.offset=0}
+     stream.queue.push(new Int16Array(data.data,4));
+     if(stream.queue.length>=2)stream.playing=true;
    };
  }
  process(inputs,outputs){
@@ -22,12 +28,22 @@ class CourtVoice extends AudioWorkletProcessor{
          this.port.postMessage(data,[data]);this.input=new Int16Array(320);this.used=0;
        }
      }
-     if(this.playing){
-       out[i]=this.queue[0][this.offset++]/32768;
-       if(this.offset===320){
-         this.queue.shift();this.offset=0;this.playing=this.queue.length>0;
+   }
+   let active=0;
+   for(const stream of this.streams.values()){
+     if(!stream.playing)continue;
+     active++;
+     for(let i=0;i<out.length;i++){
+       out[i]+=stream.queue[0][stream.offset++]/32768;
+       if(stream.offset===320){
+         stream.queue.shift();stream.offset=0;
+         if(!stream.queue.length){stream.playing=false;break}
        }
      }
+   }
+   if(active>1){
+     const gain=1/Math.sqrt(active);
+     for(let i=0;i<out.length;i++)out[i]=Math.max(-1,Math.min(1,out[i]*gain));
    }
    return true;
  }

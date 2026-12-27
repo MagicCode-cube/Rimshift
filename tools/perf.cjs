@@ -5,6 +5,7 @@ const {chromium}=require(process.env.PW_PATH||'playwright'),path=require('path')
  const page=await b.newPage({viewport:{width:1600,height:900}});
  page.on('pageerror',console.error);
  await page.goto(url.pathToFileURL(path.resolve('index.html')).href);
+ await require('./room-ui.cjs').profile(page,'离线球员');
  await page.waitForFunction(()=>window.ready);
  await page.screenshot({path:'shots/menu.jpg',quality:94});
  await page.click('#menu .comfort');await page.click('#steady');

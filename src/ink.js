@@ -110,7 +110,7 @@ window.createInk=function(canvas){
  }
  function hit(k){age=0;event=k;life=({dash:.4,guard:.28,strip:.24,snatch:.68,break:.57,lift:.63,block:.56,denied:.56})[k]||.87}
  function reset(){event='';age=0;if(dirty)c.clearRect(0,0,1600,900);dirty=false}
- function draw(dt,projected,speed,amount=1){
+ function draw(dt,projected,speed,amount=1,scale=1){
  if(!amount)speed=0;
  if(!event&&speed<5.45){if(dirty)reset();return}
  c.clearRect(0,0,1600,900);dirty=true;seed=112;
@@ -124,6 +124,7 @@ window.createInk=function(canvas){
  age+=dt;let u=clamp(age/life);seed=711;
  c.globalAlpha=clamp((1-u)*2.1);
  const x=clamp(.5+projected.x/2)*1600,y=clamp(.5-projected.y/2)*900;
+ if(scale!==1){c.save();c.translate(x,y);c.scale(scale,scale);c.translate(-x,-y)}
  if(event==='block'||event==='denied')shattered(x,y,u,event==='block'?ice:fire,amount);
  else if(event==='snatch'||event==='strip'){
    const t=event==='strip'?1-u:u,R=159+111*t;
@@ -148,6 +149,7 @@ window.createInk=function(canvas){
  else if(event==='dash'||event==='guard'){c.globalAlpha*=amount;sweep(1,u,event==='dash'?neon:ice);sweep(-1,u,event==='dash'?neon:ice)}
  else if(event==='parry')explode(800,421,u,ice);
  else explode(clamp(.5+projected.x/2)*1600,clamp(.5-projected.y/2)*900,u,event==='score'?fire:neon);
+ if(scale!==1)c.restore();
  c.globalAlpha=1;if(u>=1)event=''
  }
  return {draw,hit,reset}

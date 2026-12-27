@@ -77,7 +77,7 @@ window.createTrail = function(scene) {
       const q=flecks[next++%flecks.length],u=rand()<.5?-1:1;
       q.age=0;q.life=.14+rand()*(tr.shot?.18:.32);q.p.copy(s.p);
       q.radius=.011+rand()**2*(tr.shot?.036:.075);
-      q.c=tr.shot?(rand()<.5?gold:orange):[mint,lime,green][i%3];
+      q.c=tr.shot?(rand()<.5?gold:orange):tr.blue?cyan:[mint,lime,green][i%3];
       q.ground=!tr.shot&&rand()<.53;
       if(tr.shot) {
         q.vel.set(rand()*2-1,rand()*2.4-1,rand()*2-1).addScaledVector(s.dir,-1.7);
@@ -148,22 +148,24 @@ window.createTrail = function(scene) {
     for(const q of flecks)q.age=q.life;
     mesh.visible=false;
   }
-  function update({dt,t,me,ai,ball,air,training,dash,aiDash,goal,blocked=false}){
-    eye.copy(me);eye.y+=1.69;
+  function update({dt,t,me,ai,ball,air,attack=true,training,dash,aiDash,goal,blocked=false,eyePosition}){
+    if(eyePosition)eye.copy(eyePosition);else{eye.copy(me);eye.y+=1.69}
     ni=nv=0;
+    home.blue=!attack;away.blue=attack;
     advance(home,me,dash>0,dt,t);
     if(!training)advance(away,ai,aiDash>0,dt,t);
     else away.count=0;
     advance(fire,ball,air&&!goal&&ball.y>1.3,dt,t);
     for(const tr of tracks){
       if(tr.shot||!tr.count)continue;
-      stroke(tr,.024,0,.79,0,green,pine,.75);
+      const head=tr.blue?cyan:green,tail=tr.blue?indigo:pine,edge=tr.blue?cream:lime;
+      stroke(tr,.024,0,.79,0,head,tail,.75);
       for(let d=-1;d<=1;d+=2){
-        stroke(tr,.032,.29*d,.122,0,mint,lime,.95);
-        stroke(tr,.037,.58*d,.046,0,lime,green,.95);
-        stroke(tr,1+.12*d,.33*d,.28,1,green,pine,.96);
-        stroke(tr,1.06+.12*d,.34*d,.072,1,mint,lime,.96);
-        stroke(tr,1.21+.12*d,.47*d,.042,1,lime,green,.96);
+        stroke(tr,.032,.29*d,.122,0,mint,edge,.95);
+        stroke(tr,.037,.58*d,.046,0,edge,head,.95);
+        stroke(tr,1+.12*d,.33*d,.28,1,head,tail,.96);
+        stroke(tr,1.06+.12*d,.34*d,.072,1,mint,edge,.96);
+        stroke(tr,1.21+.12*d,.47*d,.042,1,edge,head,.96);
       }
     }
     const tipInk=blocked?cyan:orange,tailInk=blocked?indigo:red;

@@ -7,7 +7,7 @@ let upstream;
 // Guests can serve their own trusted local game files and forward only
 // match traffic to the host. The destination is fixed by the launcher.
 function bridge(client){
- const peer=new WebSocket(upstream,{maxPayload:4096,handshakeTimeout:6000});
+ const peer=new WebSocket(upstream,{maxPayload:1048576,handshakeTimeout:6000});
  const pending=[];
  peer.on('open',()=>{for(const [data,binary] of pending)peer.send(data,{binary});pending.length=0});
  client.on('message',(data,binary)=>{
@@ -23,101 +23,170 @@ function bridge(client){
 }
 const server=http.createServer((req,res)=>{
  const file=req.url.split('?')[0].replace(/^\/$/,'/index.html');
- if(!/^\/(index\.html|style\.css|src\/[\w-]+\.js|vendor\/three\.min\.js)$/.test(file)){
+ if(!/^\/(index\.html|style\.css|src\/[\w-]+\.js|vendor\/three\.min\.js|vendor\/players\.png)$/.test(file)){
    res.writeHead(404).end();return;
  }
  fs.readFile(__dirname+file,(err,data)=>{
    if(err)return res.writeHead(404).end();
-   const type=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
+   const type=file.endsWith('.png')?'image/png':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
    res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'}).end(data);
  });
 });
 const wss=new WebSocketServer({server,path:'/match',maxPayload:2048});
-function send(ws,msg){if(ws.readyState===1)ws.send(JSON.stringify(msg))}
-function broadcast(room,msg){for(const p of room.players)send(p,msg)}
-function round(room){
- room.turn++;
- room.players.forEach((p,i)=>send(p,{type:'round',turn:room.turn,attack:i===room.owner,score:[room.score[i],room.score[1-i]]}));
+function send(ws,msg){if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
+function broadcast(r,msg){for(const p of r.players)send(p.ws,msg)}
+// Seats outlive sockets. Only the first two seats can control a match.
+const grace=Number(process.env.RIMSHIFT_GRACE_MS)||30000;
+function roster(r){
+ const members=r.players.map(({id,name,avatar,ready,mic,ws})=>({id,name,avatar,ready,mic,online:!!ws}));
+ for(const p of r.players)send(p.ws,{type:'roster',code:r.code,self:p.id,members,turn:r.turn,
+   phase:r.phase,notice:r.notice,continuing:r.continuing,score:r.score,owner:r.owner});
 }
-function start(room){
- Object.assign(room,{turn:0,owner:0,score:[0,0],paused:false,done:false});
- round(room);
+function watch(r,p){
+ send(p.ws,{type:'watch',turn:r.turn,score:r.score,owner:r.owner,paused:r.phase==='paused',states:r.states,motion:r.motion});
+}
+function round(r,fresh=false){
+ r.turn++;r.states=[null,null];r.motion=[null,null];
+ r.players.forEach((p,i)=>{
+   if(i>=2)return watch(r,p);
+   send(p.ws,{type:'round',turn:r.turn,fresh,attack:i===r.owner,score:[r.score[i],r.score[1-i]]});
+ });
+}
+function roomScreen(r,notice,continuing=false){
+ r.turn++;r.phase='room';r.notice=notice;r.continuing=continuing;
+ if(!continuing){r.score=[0,0];r.owner=0}
+ r.players.forEach(p=>p.ready=false);
+ roster(r);
+}
+function ready(r,p,m){
+ if(r.phase==='live'||m.phase!==r.phase||typeof m.on!=='boolean')return;
+ p.ready=m.on;
+ if(r.players.length<2||!r.players.slice(0,2).every(s=>s.ws&&s.ready))return roster(r);
+ const paused=r.phase==='paused';
+ r.phase='live';r.notice='';r.continuing=false;
+ r.players.forEach(s=>s.ready=false);
+ roster(r);
+ if(paused)broadcast(r,{type:'resume'});
+ else round(r,true);
+}
+function finish(r){
+ const [a,b]=r.players,winner=r.players[r.owner];
+ const summary=a.name+'  '+r.score.join(' : ')+'  '+b.name+'　·　'+winner.name+' 留场';
+ const [loser]=r.players.splice(1-r.owner,1);
+ r.players.push(loser);
+ roomScreen(r,summary);
+}
+function remove(r,p){
+ const i=r.players.indexOf(p);
+ if(i<0)return;
+ clearTimeout(p.timer);
+ r.players.splice(i,1);
+ if(!r.players.length)return rooms.delete(r.code);
+ if(i>=2)return roster(r);
+ roomScreen(r,p.name+' 已离开'+(r.players.length>1?'，场上席位已更新':'，可继续邀请好友'));
+}
+function interrupt(r,p){
+ if(r.players.indexOf(p)>=2)return roster(r);
+ if(r.phase==='room'&&!r.continuing){p.ready=false;return roster(r)}
+ // The client owns the flight simulation. Never award an uncommitted shot.
+ roomScreen(r,'连接中断，保留已结算比分。双方准备后从本次球权重新开球。',true);
 }
 function enter(ws,m){
- let room=rooms.get(m.code);
- if(m.type==='create'){
-   let code;
-   do{code=String(randomInt(100000,1000000))}while(rooms.has(code));
-   room={code,players:[]};rooms.set(code,room);
- }else if(m.type!=='join'||!room||room.players.length!==1){
-   return send(ws,{type:'error',message:room?'房间已满':'房间不存在，请核对房间码'});
+ let r=rooms.get(m.code),p;
+ const error=message=>send(ws,{type:'error',message});
+ if(m.type==='rejoin'){
+   p=r?.players.find(s=>s.token===m.token);
+   if(!p)return error('席位已过期，请重新输入房间码加入。');
+   // A duplicated tab may inherit sessionStorage. Never displace a live player.
+   if(p.ws)return send(ws,{type:'busy'});
+   clearTimeout(p.timer);
+   p.mic=false;p.ready=false;
+ }else{
+   const name=typeof m.name==='string'?m.name.normalize('NFKC').trim():'';
+   if(!/^[\p{L}\p{N}_-]{1,12}$/u.test(name))return error('用户名需为 1–12 个文字、数字、下划线或短横线。');
+   if(m.type==='create'){
+     let code;
+     do{code=String(randomInt(100000,1000000))}while(rooms.has(code));
+     r={code,players:[],turn:0,serial:0,phase:'room',notice:'',score:[0,0],owner:0};
+     rooms.set(code,r);
+   }else if(m.type!=='join'||!r)return error('房间不存在，请核对房间码');
+   if(r.players.some(s=>s.name.toLowerCase()===name.toLowerCase()))return error('房内已有同名玩家，请返回菜单修改用户名。');
+   const avatar=Number.isInteger(m.avatar)&&m.avatar>=0&&m.avatar<6?m.avatar:0;
+   p={id:++r.serial,name,avatar,ready:false,mic:false,token:require('node:crypto').randomUUID()};
+   r.players.push(p);
  }
- ws.room=room;room.players.push(ws);
- if(room.players.length===1)send(ws,{type:'waiting',code:room.code});
- else start(room);
+ ws.room=r;ws.seat=p;p.ws=ws;
+ send(ws,{type:'ticket',code:r.code,token:p.token,grace});
+ roster(r);
+ if(r.phase!=='room')watch(r,p);
 }
 wss.on('connection',(ws,req)=>{
- if(req.headers.origin && !['http://','https://'].some(s=>req.headers.origin===s+req.headers.host))return ws.close();
+ if(req.headers.origin&&!['http://','https://'].some(s=>req.headers.origin===s+req.headers.host))return ws.close();
  ws.on('error',()=>ws.terminate());
- ws.alive=true;
- ws.on('pong',()=>ws.alive=true);
+ ws.misses=0;
+ ws.on('pong',()=>ws.misses=0);
  if(upstream)return bridge(ws);
  ws.on('message',(raw,binary)=>{
+   const r=ws.room,p=ws.seat;
+   if(r&&(!p||p.ws!==ws))return;
    if(binary){
-     const room=ws.room;
-     if(!ws.mic||raw.length!==640||!room?.turn||rooms.get(room.code)!==room)return;
-     const peer=room.players[1-room.players.indexOf(ws)];
-     if(peer.readyState===1&&peer.bufferedAmount<4096)peer.send(raw);
+     if(!p?.mic||raw.length!==640)return;
+     const frame=Buffer.allocUnsafe(644);
+     frame.writeUInt32LE(p.id);raw.copy(frame,4);
+     for(const peer of r.players){
+       if(peer!==p&&peer.ws?.readyState===1&&peer.ws.bufferedAmount<16384)peer.ws.send(frame);
+     }
      return;
    }
    let m;
    try{m=JSON.parse(raw)}catch{return}
-   if(!m||typeof m!=='object')return;
-   const r=ws.room;
+   if(!m||typeof m.type!=='string')return;
    if(!r)return enter(ws,m);
-   if(!r.turn||rooms.get(r.code)!==r)return;
+   if(m.type==='ping')return send(ws,{type:'pong'});
+   if(m.type==='leave'){ws.seat=null;remove(r,p);ws.close();return}
    if(m.type==='mic'&&typeof m.on==='boolean'){
-     ws.mic=m.on;
-     send(r.players[1-r.players.indexOf(ws)],{type:'mic',on:m.on});
-     return;
+     p.mic=m.on;broadcast(r,{type:'mic',id:p.id,on:m.on});return;
    }
-   // A pause may cross the possession change on the wire.
-   if(m.turn!==r.turn&&m.type!=='pause')return;
-   const i=r.players.indexOf(ws);
-   if(m.type==='ready'&&(r.paused||r.done)){
-     ws.ready=true;
-     if(r.players.every(p=>p.ready)){
-       r.players.forEach(p=>p.ready=false);
-       if(r.done)start(r);
-       else {r.paused=false;broadcast(r,{type:'resume'})}
-     }
-   }else if(!r.done&&!r.paused){
-     if(m.type==='pause'){
-       r.paused=true;broadcast(r,{type:'pause'});
-     }else if(m.type==='next'&&i===r.owner&&[0,2,3].includes(m.points)){
-       r.score[i]+=m.points;
-       if(r.score[i]>=11){
-         r.done=true;
-         r.players.forEach((p,j)=>send(p,{type:'done',score:[r.score[j],r.score[1-j]]}));
-       }else{r.owner=1-i;round(r)}
-     }else if(m.type==='state'&&Array.isArray(m.data)&&m.data.length===25&&
-       m.data.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)){
-       const peer=r.players[1-i];
-       if(peer.bufferedAmount<32768)send(peer,{type:'state',data:m.data});
+   const i=r.players.indexOf(p);
+   if(i<0||i>=2)return;
+   if(m.type==='pause'&&r.phase==='live'&&(m.turn===r.turn||m.turn===r.turn-1)){
+     r.phase='paused';broadcast(r,{type:'pause'});roster(r);return;
+   }
+   if(m.turn!==r.turn)return;
+   if(m.type==='ready')return ready(r,p,m);
+   if(m.type==='yield'&&r.phase==='room'&&r.players.length>2){
+     r.players.push(...r.players.splice(i,1));return roomScreen(r,p.name+' 已让位，排到队尾');
+   }
+   if(r.phase!=='live')return;
+   if(m.type==='next'&&i===r.owner&&[0,2,3].includes(m.points)){
+     r.score[i]+=m.points;
+     if(r.score[i]>=11)finish(r);
+     else{r.owner=1-i;round(r)}
+   }else if(m.type==='state'&&Array.isArray(m.data)&&m.data.length===31&&
+     m.data.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)){
+     r.states[i]=m.data;
+     // Optional spectator cues. Keep the 31-field player snapshot compatible.
+     const motion=r.motion[i]=Array.isArray(m.motion)&&m.motion.length===5&&
+       m.motion.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)?m.motion:null;
+     const state=JSON.stringify({type:'state',seat:i,data:m.data,motion});
+     for(const peer of r.players){
+       if(peer!==p&&peer.ws?.readyState===1&&peer.ws.bufferedAmount<32768)peer.ws.send(state);
      }
    }
  });
  ws.on('close',()=>{
-   const r=ws.room;
-   if(!r||rooms.get(r.code)!==r)return;
-   rooms.delete(r.code);
-   for(const p of r.players)if(p!==ws){send(p,{type:'left'});p.close()}
+   const r=ws.room,p=ws.seat;
+   if(!p||p.ws!==ws)return;
+   p.ws=null;p.mic=p.ready=false;
+   p.timer=setTimeout(()=>remove(r,p),grace);
+   p.timer.unref();
+   interrupt(r,p);
  });
 });
 setInterval(()=>{
  for(const ws of wss.clients){
-   if(!ws.alive)ws.terminate();
-   else {ws.alive=false;ws.ping()}
+   if(ws.misses>=3)ws.terminate();
+   else if(ws.readyState===1){ws.misses++;ws.ping()}
  }
 },5000).unref();
 if(require.main===module&&process.argv[2]==='--guest'){
