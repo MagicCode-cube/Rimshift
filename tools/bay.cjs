@@ -9,6 +9,8 @@ process.chdir(path.join(__dirname,'..'));
    const W=+(process.env.COURT_WIDTH||1360),dir=process.env.COURT_DIR||'shots';
    fs.mkdirSync(dir,{recursive:true});
    const page=await b.newPage({viewport:{width:W,height:Math.round(W*9/16)}});
+   const court=process.argv[2]==='vale'?'vale':'bay';
+   await page.addInitScript(id=>localStorage.setItem('rimshift.court',id),court);
    const errors=[];
    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
    page.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.error(e.text())}});
@@ -18,15 +20,18 @@ process.chdir(path.join(__dirname,'..'));
    await require('./room-ui.cjs').profile(page,'海湾球手');
    const run=s=>page.evaluate(s=>inspectBay(s),s);
    async function shot(name,s){
-     await run(s);await page.waitForTimeout(140);await page.screenshot({path:dir+'/bay-'+name+'.jpg',quality:94})
+     await run(s);await page.waitForTimeout(140);await page.screenshot({path:dir+'/'+court+'-'+name+'.jpg',quality:94})
    }
    await shot('menu','frame(10)');
+   assert.equal(await run('coast.id'),court);
    await page.click('#play');
    await shot('game','intro=0;t=3.45;frame(16)');
    console.log(await run('({actor:rival.skin,textures:renderer.info.memory.textures})'));
    await run("home();menu.hidden=true;ball.visible=blob.visible=rival.root.visible=foot.visible=false;camera.fov=65;camera.updateProjectionMatrix()");
    const views={
      hoop:[0,1.72,7.11,0,2.1,0],
+     poster:[0,1.55,9.5,0,2.43,0],
+     lawn:[-1.6,.41,6.23,-1.52,.11,4.52],
      sea:[1.7,2.45,-1.34,4,2.1,-13],
      vista:[-8,5.9,11,0,1.65,0],
      west:[-4.1,1.72,4,-20,4.2,0],
@@ -39,6 +44,15 @@ process.chdir(path.join(__dirname,'..'));
    for(const [name,v] of Object.entries(views)){
      await shot(name,`camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3)});coast.sky.position.copy(camera.position);renderer.clear();renderer.render(scene,camera)`);
      if(name==='hoop')console.log(await run('renderer.info.render'))
+     if(name==='poster'&&process.env.COURT_CARD){
+       const card=await page.evaluate(()=>{
+         const c=document.createElement('canvas');c.width=960;c.height=540;
+         inspectBay('renderer.clear();renderer.render(scene,camera)');
+         c.getContext('2d').drawImage(document.querySelector('#view'),0,0,960,540);
+         return c.toDataURL('image/jpeg',.92).split(',')[1]
+       });
+       fs.writeFileSync('art/'+(court==='vale'?'clover-vale':'sunset-bay')+'.jpg',Buffer.from(card,'base64'));
+     }
    }
    assert.deepEqual(errors,[]);
  }finally{await b.close()}

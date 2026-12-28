@@ -23,12 +23,12 @@ function bridge(client){
 }
 const server=http.createServer((req,res)=>{
  const file=req.url.split('?')[0].replace(/^\/$/,'/index.html');
- if(!/^\/(index\.html|style\.css|src\/[\w-]+\.js|vendor\/three\.min\.js|vendor\/players\.png)$/.test(file)){
+ if(!/^\/(index\.html|style\.css|src\/[\w-]+\.js|vendor\/three\.min\.js|vendor\/players\.png|art\/(sunset-bay|clover-vale)\.jpg)$/.test(file)){
    res.writeHead(404).end();return;
  }
  fs.readFile(__dirname+file,(err,data)=>{
    if(err)return res.writeHead(404).end();
-   const type=file.endsWith('.png')?'image/png':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
+   const type=file.endsWith('.jpg')?'image/jpeg':file.endsWith('.png')?'image/png':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
    res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'}).end(data);
  });
 });
@@ -40,7 +40,7 @@ const grace=Number(process.env.RIMSHIFT_GRACE_MS)||30000;
 function roster(r){
  const members=r.players.map(({id,name,avatar,ready,mic,ws})=>({id,name,avatar,ready,mic,online:!!ws}));
  for(const p of r.players)send(p.ws,{type:'roster',code:r.code,self:p.id,members,turn:r.turn,
-   phase:r.phase,notice:r.notice,continuing:r.continuing,score:r.score,owner:r.owner});
+   court:r.court,phase:r.phase,notice:r.notice,continuing:r.continuing,score:r.score,owner:r.owner});
 }
 function watch(r,p){
  send(p.ws,{type:'watch',turn:r.turn,score:r.score,owner:r.owner,paused:r.phase==='paused',states:r.states,motion:r.motion});
@@ -107,7 +107,7 @@ function enter(ws,m){
    if(m.type==='create'){
      let code;
      do{code=String(randomInt(100000,1000000))}while(rooms.has(code));
-     r={code,players:[],turn:0,serial:0,phase:'room',notice:'',score:[0,0],owner:0};
+     r={code,court:m.court==='vale'?'vale':'bay',players:[],turn:0,serial:0,phase:'room',notice:'',score:[0,0],owner:0};
      rooms.set(code,r);
    }else if(m.type!=='join'||!r)return error('房间不存在，请核对房间码');
    if(r.players.some(s=>s.name.toLowerCase()===name.toLowerCase()))return error('房内已有同名玩家，请返回菜单修改用户名。');

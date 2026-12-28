@@ -1,4 +1,4 @@
-function createOnline(onMessage,onExit){
+function createOnline(onMessage,onExit,courts){
  const $=s=>document.querySelector(s),lobby=$('#lobby'),status=$('#connection'),club=$('#club');
  const avatars=coastRoster.slice(0,6).map(player=>player.title);
  const prefixes=['西岸','金州','落日','海湾','长滩','洛城','街角','后场','底角','禁区','弧顶','街区','半场','夜场','篮下','海岸','威尼斯','湾区'];
@@ -186,7 +186,7 @@ function createOnline(onMessage,onExit){
      clearInterval(heartbeat);
      if(ticket)reconnect();else show('连接中断，请检查房间服务并重新连接。');
    }
-   ws.onopen=()=>{if(socket===ws)send(type,type==='rejoin'?ticket:{code:$('#code').value,...profile})};
+   ws.onopen=()=>{if(socket===ws)send(type,type==='rejoin'?ticket:{code:$('#code').value,...profile,court:courts.id})};
    ws.onclose=()=>{if(socket===ws){socket=null;lost()}};
    ws.onmessage=e=>{
      if(socket!==ws)return;
@@ -209,7 +209,7 @@ function createOnline(onMessage,onExit){
        case 'ticket':remember({code:m.code,token:m.token,grace:m.grace});return;
        case 'roster':{
          const previous=room?.phase;
-         if(!room){voice.start();send('ping')}
+         if(!room){courts.join(m.court);voice.start();send('ping')}
          deadline=0;lobby.hidden=true;turn=m.turn;
          room={...m,ids:m.members.map(p=>p.id),names:Object.fromEntries(m.members.map(p=>[p.id,p.name])),
            mics:m.members.filter(p=>p.mic).map(p=>p.id)};

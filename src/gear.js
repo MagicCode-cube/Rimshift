@@ -323,7 +323,13 @@ window.createGear = function () {
     return event;
   }
   function swish(){netMoved=true;bloom=1;impulse.set(0,-.91,0)}
-  return {hoop,makeBall,step,animate,swish};
+  function setCourt(id){
+    const meadow=id==='vale';
+    navy.color.setHex(meadow?0x123930:0x152840);
+    rubber.color.setHex(meadow?0x196046:0x213856);
+    stripe.color.setHex(meadow?0xffbe38:0xff6a28);
+  }
+  return {hoop,makeBall,step,animate,swish,setCourt};
 };
 
 

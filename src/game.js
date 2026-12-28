@@ -8,12 +8,12 @@ try{renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'hi
 renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.025,220),foreground=new T.Scene(),eyes=new T.PerspectiveCamera(68,1,.015,8);
 const ink=createInk($('#ink')),trail=window.createTrail?.(scene),projected=V();
-const coast=buildCoast(scene),gear=createGear(),rival=createAthlete(),hands=createHands(),ball=gear.makeBall(),held=gear.makeBall();
+const gear=createGear(),rival=createAthlete(),hands=createHands(),ball=gear.makeBall(),held=gear.makeBall();
 scene.add(gear.hoop,rival.root,ball);foreground.add(hands.root,held);
 const key=new T.DirectionalLight(0xffddaa,2.13);key.position.set(1,1,-1);
 const fill=new T.DirectionalLight(0xd8eaff,1.05);fill.position.set(-2,1,1);
 foreground.add(new T.HemisphereLight(0xfffaff,0xffbb9e,1.62),key,fill);
-const blob=coast.shadow(),foot=coast.shadow(),hoop=V(0,3.05,0);
+const blob=courtShadow(scene),foot=courtShadow(scene),hoop=V(0,3.05,0);
 const pref=createComfort();
 let quality=true,screen='menu',training=false,t=0,last=0,mode='menu',freeze=0;
 function resize(){
@@ -42,6 +42,11 @@ function moveBurst(dt){
  burstMesh.instanceMatrix.needsUpdate=true
 }
 let nextShadow=0;
+const coast=createCourts(scene,id=>{
+ nextShadow=0;gear.setCourt(id);
+ key.color.setHex(id==='vale'?0xfff3d9:0xffddaa);
+ key.position.set(id==='vale'?-1:1,1,-1)
+});
 const updateText=(node,value)=>{if(node.textContent!==value)node.textContent=value};
 const hudPart=Object.fromEntries(['pauseHint','clock','beat','aim','range','power','zone','wipe','feedback','tell','drive small','pressure','pressure i'].map(key=>[key,$('#'+key)]));
 const segmentFill=[];
@@ -80,7 +85,7 @@ const spectator=createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trai
 const locker=createLocker(id=>{
  if(!net.active){rival.setSkin(id);scoreUI()}
 });
-const net=createOnline(receive,()=>{ $('#prefs').hidden=true;home() });
+const net=createOnline(receive,()=>{ $('#prefs').hidden=true;home() },coast);
 let remoteFinish=0,remoteFake=0,remoteYaw=0,remoteFacing=0,nextSent=false,lastPacket=0,outcome=0;
 // Defensive timers count down in seconds. Only the ball handler resolves contact.
 let reach=0,remoteReach=0,raised=0,remoteRaised=0,lunge=0,remoteLunge=0;
@@ -233,6 +238,7 @@ const handbook=createGuide(guide,home);
 function panel(name,remote=false){
  if(spectator.active&&name==='pause')name='watchMenu';
  $('#swapOpponent').hidden=net.active||training||name==='help';
+ $('#swapCourt').hidden=net.active||name==='help';
  $('#resume').disabled=false;$('#back').textContent=net.active?'退出房间':'返回主菜单';
  if(net.active&&name==='pause'&&screen==='game'&&!remote)net.send('pause');
  screen=name;leaveCourt();
@@ -249,7 +255,7 @@ function panel(name,remote=false){
  if(helping)handbook.open();
 }
 function home(){
- screen=mode='menu';leaveCourt();spectator.leave();net.close();
+ screen=mode='menu';leaveCourt();spectator.leave();net.close();coast.restore();
  $('#rotation').hidden=$('#prefs').hidden=true;
  ink.reset();trail?.reset();freeze=0;runLines.getAnimations().forEach(x=>x.cancel());
  menu.hidden=false;hud.hidden=overlay.hidden=true;flash('transparent',0)
@@ -978,7 +984,10 @@ function frame(now){
  else if(slip)projected.copy(ai).setY(1.05).project(camera);
  else projected.copy(hoop).project(camera);
  ink.draw(dt,projected,mode==='live'?vel.length():0,pref.splash/100)}
- coast.sky.position.copy(camera.position);coast.update(t);gear.animate(t,spectator.paused?0:dt);
+ coast.sky.position.copy(camera.position);coast.update(t,quality);gear.animate(t,spectator.paused?0:dt);
+ // Keep the last complete view while a freshly selected atlas decodes.
+ // Network and possession updates above never wait for the renderer.
+ if(coast.loading){requestAnimationFrame(frame);return}
  // The shadow camera is fixed to the court. Reuse its depth map between
  // updates, while still animating every visible mesh on each display frame.
  renderer.shadowMap.autoUpdate=false;

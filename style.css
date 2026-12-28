@@ -331,3 +331,42 @@ nav{position:relative}
 @media(max-width:370px){nav{width:17rem}nav button{padding:0 1.1rem}}
 
 #roomInfo[data-ping]::after{content:'　' attr(data-ping);color:#89f4ef;font-variant-numeric:tabular-nums}
+
+/* Destination ticket and a pair of full-bleed in-engine views. */
+#chooseMap{display:flex;align-items:center;gap:.93rem;text-align:left;background:#0a1429ee;clip-path:polygon(.86rem 0,100% 0,calc(100% - .86rem) 100%,0 100%);padding:0 0 0 1.49rem;letter-spacing:.04em}
+#chooseMap svg{color:var(--lime);width:1.55rem}
+#chooseMap small{display:block;color:#a8b7cc;font:bold .65rem Bahnschrift,Arial;letter-spacing:.11em;white-space:pre}
+#chooseMap b{font:900 .93rem "Microsoft YaHei"}
+#chooseMap strong{background:var(--lime);color:var(--ink);font:900 .94rem "Microsoft YaHei";height:3.58rem;line-height:3.58rem;padding:0 1.49rem;clip-path:polygon(.86rem 0,100% 0,100% 100%,0 100%)}
+#chooseMap:is(:hover,:focus-visible) strong{background:var(--cream)}
+#chooseMap:is(:hover,:focus-visible){transform:translateX(-.32rem)}
+#mapSelect{border:0;background:linear-gradient(124deg,#182b45,#0b1429 70%);color:var(--cream);width:min(66rem,95vw);max-height:94vh;overflow:auto;padding:2.35rem 2.45rem 1.75rem;clip-path:polygon(0 0,calc(100% - 2rem) 0,100% 2rem,100% 100%,2rem 100%,0 calc(100% - 2rem))}
+#mapSelect::backdrop{background:#050a1acd;backdrop-filter:blur(8px)}
+#mapSelect[aria-busy] .mapGrid button{cursor:progress;filter:brightness(.7)}
+.mapTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.35rem}
+.mapTop h2{margin:.4rem 0 0;font:italic 1000 2.05rem "Microsoft YaHei"}
+#mapCancel{font-weight:bold;font-size:.95rem;background:#fff1;transform:skew(-10deg);padding:.75rem 1.2rem}
+#mapCancel:is(:hover,:focus-visible){background:var(--cream);color:var(--ink)}
+.mapGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.18rem}
+.mapGrid button{position:relative;isolation:isolate;text-align:left;overflow:hidden;padding:0;aspect-ratio:1.19;background:#142e3e;clip-path:polygon(1.4rem 0,100% 0,100% calc(100% - 1.4rem),calc(100% - 1.4rem) 100%,0 100%,0 1.4rem)}
+.mapArt,.mapGrid button::after{position:absolute;inset:0;z-index:-1;background:no-repeat center/cover;transition:transform .35s}
+.mapGrid button::after{content:"";background:linear-gradient(0deg,#060d20 0%,#071021c9 20%,#091c3000 55%,#05102000 78%,#07132785)}
+[data-court="bay"]>.mapArt{background-image:url("art/sunset-bay.jpg")}
+[data-court="vale"]>.mapArt{background-image:url("art/clover-vale.jpg")}
+.mapGrid button:is(:hover,:focus-visible) .mapArt{transform:scale(1.055)}
+.mapGrid button:is(:hover,:focus-visible) .mapDesc b{color:var(--lime)}
+.mapGrid button:focus-visible::after{box-shadow:inset 0 0 0 .22rem var(--lime)}
+.mapGrid small,.mapGrid em{position:absolute;top:1.2rem;background:#081329d9;font:900 .81rem Bahnschrift,Arial;letter-spacing:.08em;padding:.42rem .85rem;transform:skew(-10deg);left:1.4rem}
+.mapGrid em{display:none;left:auto;right:1.4rem;background:var(--lime);color:var(--ink);font:900 .81rem "Microsoft YaHei"}
+.mapGrid [aria-pressed=true] em{display:block}
+.mapDesc{position:absolute;bottom:1.46rem;left:1.65rem;display:grid;gap:.18rem}
+.mapDesc b{font:italic 1000 1.85rem "Microsoft YaHei"}.mapDesc i{font:italic 1000 1rem Arial;letter-spacing:.12em;color:var(--lime)}
+.mapDesc span{font-size:.87rem;font-weight:bold;margin-top:.38rem}
+#mapSelect p{color:#bdcbe1;font-size:.88rem;margin:1.3rem 0 0}
+#settings{flex-wrap:wrap;gap:.65rem}
+#lobbyCourt{color:var(--lime);white-space:nowrap}
+#lobbyCourt:is(:hover,:focus-visible){color:var(--ink)}
+@media(max-width:620px){
+ .mapGrid{grid-template-columns:1fr}.mapGrid button{aspect-ratio:1.85}#mapSelect{padding:1.6rem}
+ #chooseMap svg{display:none}#chooseMap{gap:.4rem}.brand{font-size:.97rem}
+}

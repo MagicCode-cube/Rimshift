@@ -54,6 +54,5 @@ window.buildCoast=function(scene){
  mesh(new T.BoxGeometry(24,.69,18),lit(0x263344),0,-.35,5.2);
  buildHarbour({scene,mesh,flat,texture});
  const breeze=buildSideline({scene,mesh,lit,flat,texture});
- const shadowTex=texture(128,128,c=>{let g=c.createRadialGradient(64,64,1,64,64,64);g.addColorStop(0,'#120d21bf');g.addColorStop(.48,'#150c1e85');g.addColorStop(1,'#11091e00');c.fillStyle=g;c.fillRect(0,0,128,128)});
- return {sky:atmosphere.sky,sun,ready:atmosphere.ready,update(t){breeze(t);atmosphere.update(t)},shadow:()=>{let o=mesh(new T.PlaneGeometry(1,1),flat(0xffffff,{map:shadowTex,transparent:true,depthWrite:false}),0,.008,0,scene);o.rotation.x=-pi/2;return o}};
+ return {sky:atmosphere.sky,sun,ready:atmosphere.ready,update(t){breeze(t);atmosphere.update(t)}};
 }

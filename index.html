@@ -5,7 +5,8 @@
 <canvas id="view"></canvas>
 <div id="vignette"></div>
 <div id="menu" class="screen">
-<header><div class="brand"><svg viewBox="0 0 70 40" fill="currentColor"><path d="M1 38 22 2h34l-6 10H30L15 38zm21 0 13-22h34L56 38H42l7-12h-6l-7 12z"/></svg> SUNSET <em>CLUB</em></div><div class="meta"><span class="sunIcon">☀</span> 18 : 36　 /　 海湾球场　 02</div></header>
+<header><div class="brand"><svg viewBox="0 0 70 40" fill="currentColor"><path d="M1 38 22 2h34l-6 10H30L15 38zm21 0 13-22h34L56 38H42l7-12h-6l-7 12z"/></svg> SUNSET <em>CLUB</em></div>
+<button id="chooseMap"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 8l8-4 10 4 8-4v20l-8 4-10-4-8 4zm8-4v20m10-16v20"/></svg><span><small id="courtTime"></small><b id="courtName"></b></span><strong>切换地图　⇄</strong></button></header>
 <section class="hero">
 <div class="eyebrow"><i></i> HALF COURT　 /　 1 ON 1</div>
 <h1>RIM<span>SHIFT</span></h1>
@@ -16,6 +17,14 @@
 <button id="help"><strong>玩法说明</strong><small>HOW TO PLAY</small><span>↗</span></button><button id="chooseOpponent" aria-label="选择人机对手"><span class="cpuEmblem">07</span><span class="opCaption">选择对手<b id="opName">KAI</b></span><i>⇄</i></button></nav>
 </section>
 <footer><button id="editProfile"></button><div class="options"><button class="comfort">视角设置</button><button class="audio">声音　开</button><button class="quality">画质　高</button><button id="full">全屏　⛶</button></div></footer></div>
+<dialog id="mapSelect" aria-labelledby="mapTitle">
+ <div class="mapTop"><div><div class="eyebrow"><i></i> RIMSHIFT　 /　 COURTS</div><h2 id="mapTitle">选择球场</h2></div><button id="mapCancel" aria-label="关闭地图选择">返回　×</button></div>
+ <div class="mapGrid">
+  <button data-court="bay"><span class="mapArt"></span><small>02　 /　 18:36</small><em>当前球场</em><span class="mapDesc"><b>落日海湾</b><i>SUNSET BAY</i><span>海滨街区　·　硬地</span></span></button>
+  <button data-court="vale"><span class="mapArt"></span><small>03　 /　 10:24</small><em>当前球场</em><span class="mapDesc"><b>风车谷</b><i>CLOVER VALE</i><span>高山牧场　·　草地</span></span></button>
+ </div>
+ <p>点击地图即可切换。联机时，所有人跟随房主建房时选择的球场。</p>
+</dialog>
 <dialog id="profile" class="card" aria-labelledby="profileTitle">
 <form id="identity">
 <div id="pass">
@@ -54,7 +63,7 @@
 </dialog>
 <div class="screen" id="club" hidden>
 <section class="card">
-<div class="eyebrow"><i></i> SUNSET CLUB　 /　 车轮战</div>
+<div class="eyebrow"><i></i> <span id="clubMap"></span>　 /　 车轮战</div>
 <div class="clubTitle"><h2>房间 <strong id="invite"></strong></h2><span id="count"></span></div>
 <div id="summary"></div>
 <div id="members"></div>
@@ -76,7 +85,7 @@
 <div id="localHelp" hidden>双击游戏目录的 start-online.cmd，打开终端显示的球场地址。<br><a href="http://localhost:8080/">进入本机球场 ↗</a></div>
 <div id="voiceHelp" class="note" hidden>此地址无法开麦。请在自己的电脑运行 join-voice.cmd，输入房主的 LAN 地址，打开显示的 Guest 地址。</div>
 <form id="rooms">
-<div class="actions"><button type="button" id="create" class="main">创建房间</button></div>
+<div class="actions"><button type="button" id="create" class="main">创建房间</button><button type="button" id="lobbyCourt"></button></div>
 <div class="actions"><input id="code" aria-label="房间码" placeholder="6 位房间码" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="off"><button id="join">加入房间</button></div>
 </form>
 
@@ -111,7 +120,7 @@
 </div>
 <div id="stats"></div><div id="roster" hidden></div>
 <div class="options" id="voicePanel" hidden><button id="mic"></button><button id="ear"></button></div>
-<div class="options" id="settings"><button id="swapOpponent" hidden>更换对手</button><button class="audio">声音　开</button><button class="quality">画质　高</button><button class="comfort">视角设置</button></div>
+<div class="options" id="settings"><button id="swapOpponent" hidden>更换对手</button><button id="swapCourt" hidden>切换地图</button><button class="audio">声音　开</button><button class="quality">画质　高</button><button class="comfort">视角设置</button></div>
 <div class="actions"><button id="resume" class="main">继续比赛</button><button id="back">返回主菜单</button></div>
 </section></div>
 <div id="prefs" class="screen" hidden>
@@ -125,6 +134,7 @@
 </section>
 </div>
 <div id="error" hidden>未能启动 3D 球场。请使用开启硬件加速的新版 Edge 或 Chrome 浏览器。</div>
+<script src="src/day-bank.js"></script><script src="src/vale-atlas.js"></script><script src="src/vale-materials.js"></script><script src="src/vale-air.js"></script><script src="src/vale-hills.js"></script><script src="src/vale-farm.js"></script><script src="src/vale-fence.js"></script><script src="src/vale.js"></script><script src="src/courts.js"></script>
 <script src="vendor/three.min.js"></script><script src="src/roster.js"></script><script src="src/cloud-bank.js"></script><script src="src/atmosphere.js"></script><script src="src/sideline.js"></script><script src="src/harbour.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/faces.js"></script><script src="src/rival.js"></script><script src="src/athlete.js"></script><script src="src/sound.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/playback.js"></script><script src="src/spectator.js"></script><script src="src/locker.js"></script><script src="src/game.js"></script>
 </body></html>
 
