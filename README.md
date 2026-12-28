@@ -4,9 +4,11 @@
 
 ## 切换地图
 
-主菜单右上角点「切换地图」，选择落日海湾或风车谷。人机对决和自由练习中，按 P 或 Esc 暂停也可以换场，比分、球权和计时都会保留。浏览器允许本地存储时会记住上次选择。
+主菜单右上角点「切换地图」，选择落日海湾、风车谷或白塔中学。人机对决和自由练习中，按 P 或 Esc 暂停也可以换场，比分、球权和计时都会保留。浏览器允许本地存储时会记住上次选择。
 
-风车谷是上午的山谷牧场，有条纹草坪、转动的风车和瀑布。两座球场共用篮球规则、碰撞和投篮距离。高画质显示近处的独立草叶，流畅画质保留草坪纹理和球场线。[概念图](art/clover-vale-concept.png) · [实机预览](art/clover-vale.jpg)
+风车谷是上午的山谷牧场，有条纹草坪、转动的风车和瀑布。高画质显示近处的独立草叶，流畅画质保留草坪纹理和球场线。[概念图](art/clover-vale-concept.png) · [实机预览](art/clover-vale.jpg)
+
+白塔中学取景于四川南充高坪区本部。场地时间固定为下午。背对鹤鸣楼，左手边是家炳楼，台阶上左侧为方正楼，右侧为图书馆。14 块完整篮球场中，比赛使用靠台阶一排从左数第四场的北半场。校园地图边线贴合 15 × 14 米半场，另两张地图沿用原有加宽边线。篮筐、篮板、投篮判定和技能共用同一套规则。若暂停换场时角色超出新边界，会回到线内。建筑外观和位置按公开影像及玩家标注拟合。[参考照片与估算范围](docs/baita-references.md) · [游戏画面](art/baita.jpg)
 
 联机大厅可在「创建房间」旁选地图。对手和观众跟随建房时的选择，重连和车轮战沿用当前地图，离开后恢复个人选择。更换联机地图需重新建房。
 
@@ -83,6 +85,7 @@
 - `src/game.js` 管理输入、相机、对手决策、回合和球员间距。球的飞行按最长 1/120 秒的子步推进。
 - `src/hands.js` 和 `src/rival.js` 负责角色模型、手部网格、反向运动学和姿态过渡。
 - `src/gear.js` 包含篮球、篮架、球网和接触求解。`src/coast.js` 生成海岸街球场。
+- `src/baita.js` 与 `src/baita-*.js` 构建校园。运行 `node tools/bay.cjs baita` 导出各视角画面，`node tools/match.cjs baita` 验证投篮、出界、碰撞与完整比赛，`node tools/courts.cjs baita` 检查联机地图同步及退出，`node tools/perf.cjs baita` 采样帧间隔。
 - `src/courts.js` 管理地图切换和本地偏好，`src/vale.js` 与 `src/vale-*.js` 构建风车谷。用 `node tools/bake-vale.cjs` 重新生成枝叶和材质贴图，`node tools/bake-sky.cjs 5120 634 day` 重新生成日间天空。执行 `npm run test:courts` 验证切图与联机。执行 `node tools/bay.cjs vale` 查看场景。
 - `src/atmosphere.js` 绘制固定落日、云和海面，`src/harbour.js` 与 `src/sideline.js` 构建周围街区和场边设施。执行 `node tools/bake-sky.cjs` 可重新烘焙体积云。正常游玩不需要运行此脚本。
 - `src/roster.js` 的前六项对应存档和联机名片编号，KAI 保留在第七项。执行 `npm run test:rig` 检查球员、手部和动作。执行 `node tools/bay.cjs` 查看场景。截图输出到本地 `shots/`。

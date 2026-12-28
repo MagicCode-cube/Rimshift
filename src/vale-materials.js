@@ -1,6 +1,6 @@
 // Both texture atlases use local WebP data, so offline file launches and
 // LAN matches have identical assets. Reuse them across all field meshes.
-window.valeMaterials=function(T,mesh,clock){
+window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
  const decoded=[];
  function image(url){
    const img=new Image(),map=new T.Texture();
@@ -8,10 +8,10 @@ window.valeMaterials=function(T,mesh,clock){
    decoded.push(img.decode().then(()=>{map.image=img;map.needsUpdate=true}));
    return map
  }
- const atlas=image(valeAtlas.surface),leaves=image(valeAtlas.leaves);
+ const atlas=foliageOnly?null:image(valeAtlas.surface),leaves=image(valeAtlas.leaves);
  leaves.colorSpace=T.SRGBColorSpace;
  const occlusion=document.createElement('canvas');
- occlusion.width=occlusion.height=1536;
+ occlusion.width=occlusion.height=foliageOnly?1:1536;
  const ctx=occlusion.getContext('2d'),shadeMap=new T.CanvasTexture(occlusion);
  ctx.fillStyle='white';ctx.fillRect(0,0,1536,1536);ctx.setTransform(16,0,0,16,768,768);
  function shade(x,z,w,d){

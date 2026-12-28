@@ -13,14 +13,16 @@ window.createCourts=function(scene,onChange){
  const T=THREE,$=s=>document.querySelector(s),dialog=$('#mapSelect');
  const entries={
    bay:{name:'落日海湾',time:'02   /   18:36',build:buildCoast},
-   vale:{name:'风车谷',time:'03   /   10:24',build:buildVale}
+   vale:{name:'风车谷',time:'03   /   10:24',build:buildVale},
+   baita:{name:'白塔中学',time:'04   /   16:40',build:buildBaita}
  };
  const key='rimshift.court';
  let saved='bay',id,active,loading=false;
- try{if(localStorage.getItem(key)==='vale')saved='vale'}catch{}
+ const valid=id=>Object.hasOwn(entries,id)?id:'bay';
+ try{saved=valid(localStorage.getItem(key))}catch{}
  const buttons=[...dialog.querySelectorAll('[data-court]')];
  function use(value){
-   const next=value==='vale'?'vale':'bay';
+   const next=valid(value);
    if(next===id)return;
    const entry=entries[next];
    if(!entry.root){
@@ -53,5 +55,9 @@ window.createCourts=function(scene,onChange){
  };
  use(saved);
  return {get id(){return id},get ready(){return active.ready},get loading(){return loading},get sky(){return active.sky},
-   update(t,quality){active.update(t,quality)},join(value){dialog.close();use(value)},restore(){use(saved)}}
+   update(t,quality,camera,renderer){
+     if(loading)return;
+     if(renderer&&active.prime)active.prime(scene,renderer,quality);
+     active.update(t,quality,camera)
+   },join(value){dialog.close();use(value)},restore(){use(saved)}}
 };

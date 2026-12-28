@@ -41,11 +41,18 @@ function moveBurst(dt){
  }
  burstMesh.instanceMatrix.needsUpdate=true
 }
-let nextShadow=0;
+let nextShadow=0,halfWidth=9,halfEnd=11.925;
 const coast=createCourts(scene,id=>{
  nextShadow=0;gear.setCourt(id);
- key.color.setHex(id==='vale'?0xfff3d9:0xffddaa);
- key.position.set(id==='vale'?-1:1,1,-1)
+ const campus=id==='baita';
+ camera.far=campus?392:220;camera.updateProjectionMatrix();
+ halfWidth=campus?7.5:9;halfEnd=campus?12.425:11.925;
+ if(mode!=='menu'){
+   if(out(me))limit(me);
+   if(out(ai))limit(ai)
+ }
+ key.color.setHex(id==='bay'?0xffddaa:0xfff3d9);
+ key.position.set(id==='bay'?1:-1,1,campus?.4:-1)
 });
 const updateText=(node,value)=>{if(node.textContent!==value)node.textContent=value};
 const hudPart=Object.fromEntries(['pauseHint','clock','beat','aim','range','power','zone','wipe','feedback','tell','drive small','pressure','pressure i'].map(key=>[key,$('#'+key)]));
@@ -504,9 +511,9 @@ function brake(){
    notify('晃开防守 · 空位','#ffe47b',.72)
  }else notify('急停后撤');FX('shoe')
 }
-function out(p){return Math.abs(p.x)>9||p.z< -1.575||p.z>11.925}
+function out(p){return Math.abs(p.x)>halfWidth||p.z< -1.575||p.z>halfEnd}
 function limit(p){
- p.x=clamp(p.x,-8.92,8.92);p.z=clamp(p.z,-1.47,11.84);
+ p.x=clamp(p.x,.08-halfWidth,halfWidth-.08);p.z=clamp(p.z,-1.47,halfEnd-.085);
  if(p.length()<1.09)p.setLength(1.09)}
 function plan(dt){
  let desired=V(),gap=dist();
@@ -984,7 +991,7 @@ function frame(now){
  else if(slip)projected.copy(ai).setY(1.05).project(camera);
  else projected.copy(hoop).project(camera);
  ink.draw(dt,projected,mode==='live'?vel.length():0,pref.splash/100)}
- coast.sky.position.copy(camera.position);coast.update(t,quality);gear.animate(t,spectator.paused?0:dt);
+ coast.sky.position.copy(camera.position);coast.update(t,quality,camera,renderer);gear.animate(t,spectator.paused?0:dt);
  // Keep the last complete view while a freshly selected atlas decodes.
  // Network and possession updates above never wait for the renderer.
  if(coast.loading){requestAnimationFrame(frame);return}

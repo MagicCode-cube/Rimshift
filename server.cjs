@@ -23,7 +23,7 @@ function bridge(client){
 }
 const server=http.createServer((req,res)=>{
  const file=req.url.split('?')[0].replace(/^\/$/,'/index.html');
- if(!/^\/(index\.html|style\.css|src\/[\w-]+\.js|vendor\/three\.min\.js|vendor\/players\.png|art\/(sunset-bay|clover-vale)\.jpg)$/.test(file)){
+ if(!/^\/(index\.html|style\.css|src\/[\w-]+\.js|vendor\/three\.min\.js|vendor\/players\.png|art\/(sunset-bay|clover-vale|baita)\.jpg)$/.test(file)){
    res.writeHead(404).end();return;
  }
  fs.readFile(__dirname+file,(err,data)=>{
@@ -107,7 +107,7 @@ function enter(ws,m){
    if(m.type==='create'){
      let code;
      do{code=String(randomInt(100000,1000000))}while(rooms.has(code));
-     r={code,court:m.court==='vale'?'vale':'bay',players:[],turn:0,serial:0,phase:'room',notice:'',score:[0,0],owner:0};
+     r={code,court:['vale','baita'].includes(m.court)?m.court:'bay',players:[],turn:0,serial:0,phase:'room',notice:'',score:[0,0],owner:0};
      rooms.set(code,r);
    }else if(m.type!=='join'||!r)return error('房间不存在，请核对房间码');
    if(r.players.some(s=>s.name.toLowerCase()===name.toLowerCase()))return error('房内已有同名玩家，请返回菜单修改用户名。');

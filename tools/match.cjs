@@ -5,12 +5,17 @@ process.chdir(path.join(__dirname,'..'));
  const b=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking']});
  try{
  const page=await b.newPage({viewport:{width:1440,height:900}});
+ if(process.argv[2]==='baita')await page.addInitScript(()=>localStorage.setItem('rimshift.court','baita'));
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.route('**/game.js',route=>route.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/game.js','utf8').replaceAll('\r','').replace('requestAnimationFrame(frame);\n});\n})();',`window.qa={run(s){return eval(s)},advance(s){while(s>.000001){let n=Math.min(s,.016);t+=n;update(n/2);update(n/2);renderPlayers(n);trail?.update({dt:n,t,me,ai,ball:ball.position,air,attack,training,dash,aiDash,speed:vel.length(),goal});ink.draw(n,projected.copy(hoop).project(camera),vel.length());s-=n}frame(last)}};frame(0);});})();`).replaceAll('requestAnimationFrame(frame)','void 0')}));
  await page.goto(url.pathToFileURL(path.resolve('index.html')).href);
  await require('./room-ui.cjs').profile(page,'离线球员');
  const qa=s=>page.evaluate(s=>window.qa.run(s),s);
- const snap=async(name,n)=>{await qa('qa.advance('+n+')');if(!process.env.NO_SHOTS)await page.screenshot({path:'shots/'+name+'.jpg',quality:94})};
+ const snap=async(name,n)=>{await qa('qa.advance('+n+')');if(!process.env.NO_SHOTS)await page.screenshot({path:'shots/'+(process.argv[2]==='baita'?'baita-':'')+name+'.jpg',quality:94})};
+ if(process.argv[2]==='baita'){
+   assert.deepEqual(await qa('[coast.id,out(V(7.49,0,12.42)),out(V(-7.51,0,2)),out(V(7.51,0,2)),out(V(0,0,-1.58)),out(V(0,0,12.43))]'),['baita',false,true,true,true,true]);
+   assert.deepEqual(await qa(`[[0,3.35,0,0,-6,0],[.236,3.24,0,0,-5,0],[.64,3.3,-.13,0,0,-8],[0,.15,0,0,-4,0]].map(([x,y,z,u,v,w])=>gear.step(V(x,y,z),V(u,v,w),.066))`),['goal','rim','board','floor']);
+ }
  await page.click('#play');await snap('start',.6);
  await page.mouse.down();await snap('aim',.68);await page.mouse.up();await snap('follow',.19);await snap('basket',1.18);
  console.log('shot',await qa('[mode,attack,score,shotQuality]'));

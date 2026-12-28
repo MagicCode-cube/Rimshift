@@ -4,6 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const server=require('../server.cjs'),ui=require('./room-ui.cjs');
 const errors=[];
+const roomMap=process.argv[2]==='baita'?'baita':'vale';
 (async()=>{
  fs.mkdirSync('shots',{recursive:true});
  const b=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--disable-renderer-backgrounding']});
@@ -39,19 +40,21 @@ const errors=[];
    await check(p,'vale');
    await p.click('#play');await p.waitForTimeout(660);await p.keyboard.press('p');
    const state='JSON.stringify([score,me,ai,clock,energy,attack,mode])',before=await run(p,state);
-   await select(p,'#swapCourt','bay');await select(p,'#swapCourt','vale');
+   await select(p,'#swapCourt','bay');await select(p,'#swapCourt','baita');await select(p,'#swapCourt','vale');
    assert.equal(await run(p,state),before);await p.click('#resume');await p.waitForSelector('#hud:visible');
    await p.keyboard.press('p');await p.click('#back');
+   await p.click('#practice');await p.keyboard.press('p');await select(p,'#swapCourt','baita');await p.click('#back');
+   await p.reload();await p.waitForFunction(()=>window.ready);await check(p,'baita');
    await p.click('#practice');await p.keyboard.press('p');await select(p,'#swapCourt','bay');await p.click('#back');
    await p.setViewportSize({width:980,height:600});
    for(let i=0;i<3;i++){await select(p,'#chooseMap','vale');await select(p,'#chooseMap','bay')}
    await p.close();console.log('File, reload, escape, repeated swaps and live match state OK');
    const [host,guest,watch]=await Promise.all(['小麦','薄雾','远山'].map(n=>player(n)));
-   await host.click('#online');await select(host,'#lobbyCourt','vale');await host.click('#create');
+   await host.click('#online');await select(host,'#lobbyCourt',roomMap);await host.click('#create');
    await host.waitForSelector('#invite:visible');
    async function join(p){
      await p.click('#online');await p.fill('#code',await host.textContent('#invite'));await p.click('#join');
-     await check(p,'vale');assert.equal(await p.evaluate(()=>localStorage.getItem('rimshift.court')),null)
+     await check(p,roomMap);assert.equal(await p.evaluate(()=>localStorage.getItem('rimshift.court')),null)
    }
    await join(guest);await guest.waitForSelector('#club:visible');
    await ui.start(host,guest);await join(watch);await watch.waitForSelector('#watchHud:visible');
@@ -61,7 +64,7 @@ const errors=[];
    await host.waitForSelector('#back:visible');assert(await host.isHidden('#swapCourt'));
    await guest.click('#back');await guest.click('#quit');await check(guest,'bay');
    await host.waitForSelector('#club:visible');await host.click('#quitRoom');await host.click('#quit');
-   await check(host,'vale');assert.deepEqual(errors,[]);
+   await check(host,roomMap);assert.deepEqual(errors,[]);
    console.log('Room map, joining during play, spectator, pause, offline preferences and assets OK')
  }finally{await b.close();server.close()}
 })().catch(err=>{console.error(err,errors.slice(0,4));process.exitCode=1});

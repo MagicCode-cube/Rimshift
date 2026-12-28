@@ -324,10 +324,12 @@ window.createGear = function () {
   }
   function swish(){netMoved=true;bloom=1;impulse.set(0,-.91,0)}
   function setCourt(id){
-    const meadow=id==='vale';
-    navy.color.setHex(meadow?0x123930:0x152840);
-    rubber.color.setHex(meadow?0x196046:0x213856);
-    stripe.color.setHex(meadow?0xffbe38:0xff6a28);
+    const meadow=id==='vale',school=id==='baita';
+    badge.visible=!school;
+    navy.color.setHex(school?0x125046:meadow?0x123930:0x152840);
+    rubber.color.setHex(school?0x146257:meadow?0x196046:0x213856);
+    steel.color.setHex(school?0xe2e4d7:0x8c9aaa);
+    stripe.color.setHex(school?0xe1e6da:meadow?0xffbe38:0xff6a28);
   }
   return {hoop,makeBall,step,animate,swish,setCourt};
 };

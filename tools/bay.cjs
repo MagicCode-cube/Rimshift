@@ -9,7 +9,7 @@ process.chdir(path.join(__dirname,'..'));
    const W=+(process.env.COURT_WIDTH||1360),dir=process.env.COURT_DIR||'shots';
    fs.mkdirSync(dir,{recursive:true});
    const page=await b.newPage({viewport:{width:W,height:Math.round(W*9/16)}});
-   const court=process.argv[2]==='vale'?'vale':'bay';
+   const court=['vale','baita'].includes(process.argv[2])?process.argv[2]:'bay';
    await page.addInitScript(id=>localStorage.setItem('rimshift.court',id),court);
    const errors=[];
    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
@@ -28,7 +28,25 @@ process.chdir(path.join(__dirname,'..'));
    await shot('game','intro=0;t=3.45;frame(16)');
    console.log(await run('({actor:rival.skin,textures:renderer.info.memory.textures})'));
    await run("home();menu.hidden=true;ball.visible=blob.visible=rival.root.visible=foot.visible=false;camera.fov=65;camera.updateProjectionMatrix()");
-   const views={
+   const views=court==='baita'?{
+     hoop:[-.4,1.72,4.225,-2.8,2.38,-5],
+     poster:[-4.1,2.2,8.5,-2,2.8,-1],
+     baseline:[-5,1.72,-1.45,0,2.95,15],
+     center:[.4,1.72,12.41,16,2.05,9],
+     steps:[-7.37,1.68,1.6,-11,2.75,-21],
+     west:[-6,1.72,6,-75,6,24],
+     back:[0,1.72,8,17,5.5,65],
+     overview:[-4,83,27,-4,0,22,57],
+     elevated:[-56,17,65,6,3,7,48],
+     edge:[-7.35,1.72,10,-109,6,150],
+     flag:[-92,1.5,145,-122,1,149],
+     terrace:[-16,3.8,27,-8,4,-21,48],
+     heming:[1,6,-5,19,10.5,69,34],
+     jiabing:[-2,5.6,22,-81,9,26.4,39],
+     north:[-12,3,24,-15,7,-24,42],
+     campus:[-98,105,159,-9,0,45],
+     south:[-4,25,-25,-12,1,29]
+   }:{
      hoop:[0,1.72,7.11,0,2.1,0],
      poster:[0,1.55,9.5,0,2.43,0],
      lawn:[-1.6,.41,6.23,-1.52,.11,4.52],
@@ -42,7 +60,7 @@ process.chdir(path.join(__dirname,'..'));
      overview:[-12.5,13,16,0,0,4]
    };
    for(const [name,v] of Object.entries(views)){
-     await shot(name,`camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3)});coast.sky.position.copy(camera.position);renderer.clear();renderer.render(scene,camera)`);
+     await shot(name,`camera.fov=${v[6]||65};camera.updateProjectionMatrix();camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3,6)});coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
      if(name==='hoop')console.log(await run('renderer.info.render'))
      if(name==='poster'&&process.env.COURT_CARD){
        const card=await page.evaluate(()=>{
@@ -51,7 +69,7 @@ process.chdir(path.join(__dirname,'..'));
          c.getContext('2d').drawImage(document.querySelector('#view'),0,0,960,540);
          return c.toDataURL('image/jpeg',.92).split(',')[1]
        });
-       fs.writeFileSync('art/'+(court==='vale'?'clover-vale':'sunset-bay')+'.jpg',Buffer.from(card,'base64'));
+       fs.writeFileSync('art/'+(court==='baita'?'baita':court==='vale'?'clover-vale':'sunset-bay')+'.jpg',Buffer.from(card,'base64'));
      }
    }
    assert.deepEqual(errors,[]);

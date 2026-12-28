@@ -2,6 +2,7 @@ const ui=require('./room-ui.cjs');
 const {chromium}=require(process.env.PW_PATH||'playwright');
 const assert=require('node:assert/strict'),server=require('../server.cjs');
 const errors=[];
+const court=process.argv[2]==='baita'?'baita':process.env.NET_JITTER?'vale':'bay';
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
@@ -36,13 +37,14 @@ const errors=[];
  }));
  const [a,b]=pages,run=(p,s)=>p.evaluate(s=>window.qa(s),s);
  const wait=(p,s)=>p.waitForFunction(s=>window.qa(s),s,{timeout:20000});
- if(process.env.NET_JITTER){
-   await a.click('#lobbyCourt');await a.click('#mapSelect [data-court=vale]');
+ if(court!=='bay'){
+   await a.click('#lobbyCourt');await a.click('#mapSelect [data-court='+court+']');
+   await a.waitForSelector('#mapSelect',{state:'hidden'});
  }
  await a.click('#create');await a.waitForSelector('#invite:visible');
  await b.fill('#code',await a.textContent('#invite'));await b.click('#join');await b.waitForSelector('#club:visible');await ui.start(a,b);
  await Promise.all([wait(a,"screen==='game'&&attack"),wait(b,"screen==='game'&&!attack")]);
- for(const p of pages)assert.equal(await run(p,'coast.id'),process.env.NET_JITTER?'vale':'bay');
+ for(const p of pages)assert.equal(await run(p,'coast.id'),court);
  assert.equal(await run(a,'rival.skin'),4);
  assert.equal(await run(b,'rival.skin'),2);
  await wait(a,"!!document.querySelector('#roomInfo').dataset.ping");

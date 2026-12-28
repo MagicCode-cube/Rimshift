@@ -3,7 +3,7 @@ const {chromium}=require(process.env.PW_PATH||'playwright'),path=require('path')
  const b=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking']});
  try{
  const page=await b.newPage({viewport:{width:1600,height:900}});
- if(process.argv[2]==='vale')await page.addInitScript(()=>localStorage.setItem('rimshift.court','vale'));
+ if(['vale','baita'].includes(process.argv[2]))await page.addInitScript(id=>localStorage.setItem('rimshift.court',id),process.argv[2]);
  page.on('pageerror',console.error);
  await page.goto(url.pathToFileURL(path.resolve('index.html')).href);
  await require('./room-ui.cjs').profile(page,'离线球员');
