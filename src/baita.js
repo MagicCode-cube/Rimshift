@@ -170,17 +170,33 @@ window.buildBaita=function(world){
  for(let x=-56;x<-10;x+=5)tree(x,-44.5,2.75,1.48,.2,true);
  for(let x=-59;x<-9.9;x+=.46)shrub(x,.51,-44.35,.96);
  for(let x=-7;x<=2;x+=8.7)tree(x,-68,12+rand()*2.5,4.4,2.88);
- for(let x=28;x<=60;x+=4.5)tree(x,-46.8,7.3+rand()*3,3.58,x<42?1.08:0);
- for(let x=39;x<=68;x+=.42)shrub(x,2.9,-45.42,1.92);
- for(let x=38;x<67;x+=.49)shrub(x,.95,-45.33,2.23);
+ // Leave the table-tennis terrace open, with the foliage behind the tables.
+ for(const x of [28,32,36.3,39.3,53,56.5,60,63.5]){
+   const rear=x>34&&x<41;
+   tree(x,rear?-55.6:-46.8,7.3+rand()*3,rear?2.36:3.58,rear?.61:x<34?1.08:0)
+ }
+ for(let i=0;i<70;i++){
+   if(i<30)shrub(35+i%10*.6,1.13+Math.floor(i/10)*1.1,-55.27,1.78);
+   else shrub(52+(i-30)*.4,2.9,-45.42,1.92)
+ }
+ for(let i=0;i<60;i++){
+   if(i<26)shrub(35+i%13*.44,1.8+Math.floor(i/13)*1.2,-55.68,2.23);
+   else shrub(52+(i-26)*.45,.95,-45.33,2.23)
+ }
  leaves.finish();
  for(let z=-42;z<39;z+=5.2)tree(67,z,7+rand()*2.9,3.9,.45,true);
  for(let z=-44;z<40;z+=.53)shrub(66,.77,z,1.41);
  for(let z=-39;z<40;z+=6)tree(71,z,8+rand()*3,3.93);
+ // Wrap the existing tree screen around the gap east of Heming.
+ const eastSeed=seed;
+ for(const [x,z] of [[65,41],[69,45],[66,51],[70,55]])tree(x,z,8.4+rand()*2,4.1);
+ for(let z=40;z<55;z+=.61)shrub(66,.47,z,1.58);
+ seed=eastSeed;
  leaves.finish();
  for(let z=-40;z<45;z+=6.2)if(Math.abs(z-2)>5.5)tree(-68,z,6+rand()*3,3.36);
  for(const z of [-39,-35,-31,-27,-20,-16,-12,-8,8,12,16,20,24])tree(-58,z,3.7,1.65,.17);
- for(let x=-48;x<65;x+=6.3)if(Math.abs(x-27)>5.5&&Math.abs(x+2)>2)tree(x,37.4,5+rand()*2.2,2.88,.18);
+ for(let x=-48;x<65;x+=6.3)if(Math.abs(x-27)>5.5&&Math.abs(x+2)>2)
+   tree(x,x>10&&x<22?39.85:37.4,5+rand()*2.2,2.88,.18);
  for(const x of [-47,-26]){
    trunks.cyl(x,.239,51,4.7,.58,0x873f33,'brick');
    trunks.cyl(x,.53,51,4.36,.1,0x534c36,'stone');

@@ -29,6 +29,13 @@ process.chdir(path.join(__dirname,'..'));
    console.log(await run('({actor:rival.skin,textures:renderer.info.memory.textures})'));
    await run("home();menu.hidden=true;ball.visible=blob.visible=rival.root.visible=foot.visible=false;camera.fov=65;camera.updateProjectionMatrix()");
    const views=court==='baita'?{
+     stone:[8,1.72,54,8,1.3,61.8,53],
+     recess:[7,15,59,8,0,61.5,53],
+     westFence:[-55,1.72,48,-59,1.8,60],
+     eastFence:[48,1.72,48,52,1.8,60],
+     bins:[53,1.72,54,56.5,.87,56],
+     librarySide:[28,1.72,-1,31,3,-23],
+     pingpong:[28,1.72,-16,30,1.5,-22],
      hoop:[-.4,1.72,4.225,-2.8,2.38,-5],
      poster:[-4.1,2.2,8.5,-2,2.8,-1],
      baseline:[-5,1.72,-1.45,0,2.95,15],
@@ -60,6 +67,7 @@ process.chdir(path.join(__dirname,'..'));
      overview:[-12.5,13,16,0,0,4]
    };
    for(const [name,v] of Object.entries(views)){
+     if(process.env.COURT_VIEWS&&!process.env.COURT_VIEWS.split(',').includes(name))continue;
      await shot(name,`camera.fov=${v[6]||65};camera.updateProjectionMatrix();camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3,6)});coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
      if(name==='hoop')console.log(await run('renderer.info.render'))
      if(name==='poster'&&process.env.COURT_CARD){

@@ -22,8 +22,8 @@ window.buildBaitaNorth = function (B) {
   // The gates and stone columns are permanent. No ceremony banners or temporary backdrops.
   base.box(-34.5,high/2,-62.75,51,high,34.5,0xab9d90,'stone');
   base.box(-3,high/2,-67.8,12,high,24.4,0xb6aaa0,'stone');
-  base.box(23,apron/2,-66,40,apron,28,0xb0a598,'stone');
-  base.box(27,apron/2,-49,32,apron,6,0xb0a598,'stone');
+  base.box(18.75,apron/2,-66,31.5,apron,28,0xb0a598,'stone');
+  base.box(22.75,apron/2,-49,23.5,apron,6,0xb0a598,'stone');
   base.box(-34.5,1.25,-45.48,51,2.50,.24,0x897f73,'stone');
   for(let i=0;i<17;i++){
     base.box(-58.5+i*3,1.21,-45.32,2.95,2.4,.15,[0x948e80,0xa29c8d,0x989589][i%3],'stone');
@@ -47,6 +47,44 @@ window.buildBaitaNorth = function (B) {
   base.box(-3,apron,-49.75,10.5,.03,2.9,0xc4b49f,'stone');
   for(let i=-5;i<=5;i++) rail.box(i-3,apron+.017,-49.75,.026,.008,2.92,0x896655,'stone');
   stairs(-3,12,-52,apron,10,.36);
+  // The recessed court beside the library is visible in 12159_26.
+  // Table count, orientation and finishes are provisional.
+  const deck=.54, court=B.batch('图书馆东侧 · 乒乓球台与石阶');
+  const trim=B.batch('乒乓球台 · 边线与网带',43,deck,-50,0,66);
+  court.box(43,.23,-50.65,17,.54,8.1,0x787777,'stone');
+  court.box(43,.51,-50.65,17,.06,8.1,0xaaa69a,'paving');
+  court.box(37.75,.28,-55.65,6.5,.66,1.9,0x645f4d,'stone');
+  court.box(37.75,.59,-54.73,6.5,.15,.13,0xbab5a8,'stone');
+  for(let k=0;k<3;k++){
+    const top=.18*(k+1),z=-45.7-k*.36;
+    court.box(43,top/2-.05,z,17,top,.36,0x615e59,'stone');
+    court.box(46.25,top/2-.025,-55.6+k*.36,10.5,top+.05,.36,0x918e85,'stone');
+    for(let i=0;i<10;i++)
+      court.box(35.35+i*1.7,top-.025,z+.012,1.694,.05,.384,i%3?0x918e85:0x87857e,'stone');
+  }
+  // Low coping returns into the recess at both ends.
+  court.box(34.56,.81,-50.65,.12,.54,8.1,0xada597,'stone');
+  court.box(34.56,1.09,-50.65,.19,.05,8.1,0xd4cabb,'stone');
+  court.box(58.25,1.93,-46,13.5,3.94,.44,0x9c9b82,'stone');
+  court.box(58.25,3.97,-46,13.5,.14,.53,white);
+  for(const x of [37.4,43,48.6]){
+    const dx=x-43,blue=0x246486,leg=0x174955;
+    court.box(x,deck+.722,-50,2.74,.076,1.525,blue,'metal');
+    court.box(x,deck+.666,-50,2.68,.04,1.46,leg,'metal');
+    trim.box(dx,.762,0,2.74,.004,.014,white);
+    for(const s of [-1,1]){
+      trim.box(dx+s*1.36,.762,0,.02,.004,1.525,white);
+      trim.box(dx,.762,s*.7525,2.7,.004,.02,white);
+      court.box(x,deck+.785,-50+s*.827,.037,.27,.037,leg,'metal');
+      court.box(x+s*.88,deck+.035,-50,.115,.07,1.29,leg,'metal');
+      for(const side of [-1,1]){
+        court.box(x+s*.88,deck+.358,-50+side*.52,.085,.576,.085,leg,'metal');
+        trim.beam(dx+s*.88,.18,side*.52,dx+s*.39,.65,side*.52,.04,leg,'metal');
+      }
+    }
+    court.box(x,deck+.836,-50,.015,.152,1.652,0x354752,'metal');
+    court.box(x,deck+.912,-50,.02,.015,1.68,white);
+  }
   // Four turned stone columns, two tall and two just inside, visible in the school ceremony photo.
   for(const s of [-1,1]){
     for(const [off,z,h,r] of [[5.47,-48.52,3.8,.285],[5.27,-51.67,2.48,.217]]){
