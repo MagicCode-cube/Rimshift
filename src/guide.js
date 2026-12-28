@@ -1,5 +1,5 @@
 // Local SVG play diagrams keep the handbook usable in offline matches.
-function createGuide(root,exit){
+function createGuide(root,exit,format){
  const green='#d3fc40',blue='#57dfff',orange='#ff9851',white='#fff8e9',muted='#a9c1d8',navy='#0b1830';
  const text=(x,y,value,color=white,size=17)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${color}" font-size="${size}" font-weight="800">${value}</text>`;
  const line=(d,color=muted,width=2,dash='')=>`<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash||'none'}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -17,7 +17,7 @@ function createGuide(root,exit){
    court+circle(220,67,25,green)+line('M185 67H201M239 67H255M220 31V45M220 88V102',green,3)+
    arrow(220,211,220,118)+arrow(182,243,87,243)+arrow(258,243,353,243)+
    key(220,243,'W')+key(161,296,'A')+key(220,296,'S')+key(279,296,'D')+text(311,73,'准星',green),
-   [['W A S D','W 前进，S 后退。A 和 D 向左右移动。'],['鼠标','鼠标转向。进攻瞄准篮筐，防守面向对手。'],['Esc / P','暂停比赛，可在视角设置中调整灵敏度和自动转向。']],
+   [['W A S D','W 前进，S 后退。A 和 D 向左右移动。'],['鼠标','鼠标转向。进攻瞄准篮筐，防守面向对手。'],['Esc / P','暂停比赛，可在设置的视角页中调整灵敏度和自动转向。']],
    '自由练习时左右移动，让准星始终对着篮筐。'],
   ['基础','得分与球权','按出手位置计分。弧内 2 分，弧外 3 分。',
    court+text(220,154,'2 分',green,33)+text(220,292,'3 分',orange,33)+line('M42 26V76A178 165 0 0 0 398 76V26',white,4)+ball(115,271,20),
@@ -26,7 +26,7 @@ function createGuide(root,exit){
   ['进攻','瞄准与跳投','白色指针进入绿区时，松开投篮键。',
    line('M59 260A161 161 0 0 1 381 260','#40526d',22)+line('M249 102A161 161 0 0 1 328 141',green,22)+
    line('M275 145L310 72',white,6)+ball(220,260,35)+text(220,55,'松手',green,23)+text(70,306,'偏早',muted)+text(370,306,'偏晚',muted),
-   [['按住左键','瞄准篮筐，按住左键举球。空格也能投篮。'],['松开左键','看白色指针，在绿色弧段内松手。偏早、偏晚或瞄偏都会影响准度。'],['找空位','对手越近，绿区越窄。被贴防时先后撤，或用假动作骗跳。']],
+   [['按住左键','瞄准篮筐，按住左键举球。'],['松开左键','看白色指针，在绿色弧段内松手。偏早、偏晚或瞄偏都会影响准度。'],['找空位','对手越近，绿区越窄。被贴防时先后撤，或用假动作骗跳。']],
    '在弧顶连续投三次，先练准星，再练松手时机。'],
   ['进攻','踩拍绿闪','向左、向右或直冲。准星变绿时最省能量。',
    court+player(220,247)+player(220,155,blue)+arrow(194,219,90,123)+arrow(246,219,350,123)+arrow(220,216,220,185,orange)+
@@ -84,13 +84,14 @@ function createGuide(root,exit){
  function show(index){
    current=index;
    const [section,title,caption,diagram,rows,tip]=pages[index];
+   const describe=text=>format(text,section==='防守'?'defense':section==='联机'?'watch':'attack');
    root.parentElement.style.setProperty('--accent',section==='防守'?blue:green);
    lesson.innerHTML=`<figure><svg viewBox="0 0 440 350" aria-hidden="true">
      <defs><pattern id="playGrid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#92c5ff" opacity=".11"/></pattern></defs>
-     <rect width="440" height="350" fill="url(#playGrid)"/>${diagram}</svg><figcaption>${caption}</figcaption></figure>
+     <rect width="440" height="350" fill="url(#playGrid)"/>${diagram}</svg><figcaption>${describe(caption)}</figcaption></figure>
      <article><small>${section}　 /　 ${pad(index+1)} OF ${pad(pages.length)}</small><h3>${title}</h3>
-     ${rows.map(([key,desc])=>`<p><kbd>${key}</kbd><span>${desc}</span></p>`).join('')}
-     <aside><b>试一试</b>${tip}</aside></article>`;
+     ${rows.map(([key,desc])=>`<p><kbd>${describe(key)}</kbd><span>${describe(desc)}</span></p>`).join('')}
+     <aside><b>试一试</b>${describe(tip)}</aside></article>`;
    tabs.forEach((tab,i)=>tab.setAttribute('aria-current',i===index?'step':'false'));
    prev.disabled=index===0;
    next.textContent=index===pages.length-1?'完成　✓':'下一页　→';

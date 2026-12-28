@@ -1,4 +1,4 @@
-function createOnline(onMessage,onExit,courts){
+function createOnline(onMessage,onExit,courts,settings){
  const $=s=>document.querySelector(s),lobby=$('#lobby'),status=$('#connection'),club=$('#club');
  const avatars=coastRoster.slice(0,6).map(player=>player.title);
  const prefixes=['西岸','金州','落日','海湾','长滩','洛城','街角','后场','底角','禁区','弧顶','街区','半场','夜场','篮下','海岸','威尼斯','湾区'];
@@ -38,7 +38,7 @@ function createOnline(onMessage,onExit,courts){
  let profile,socket,turn=0,room=null,ticket,retry,heartbeat,lastSeen,deadline=0,started=false;
  const voice=createVoice(on=>send('mic',{on}),packet=>{
    if(socket?.readyState===1&&socket.bufferedAmount<4096)socket.send(packet);
- });
+ },settings);
  function remember(value){
    ticket=value;
    try{if(value)sessionStorage.setItem('rimshift.room',JSON.stringify(value));else sessionStorage.removeItem('rimshift.room')}catch{}
@@ -150,7 +150,7 @@ function createOnline(onMessage,onExit,courts){
    $('#localHelp').hidden=!local;
    $('#rooms').hidden=local;
    $('#leave').textContent='返回主菜单';
-   status.textContent=message||(local?'联机需要启动房间服务。':'前两位准备后开赛，其余玩家自由观战。全房可按 V 开麦。');
+   status.textContent=message||(local?'联机需要启动房间服务。':'前两位准备后开赛，其余玩家自由观战。全房可按 '+settings.label('KeyV')+' 开麦。');
  }
  function send(type,values={}){
    if(socket?.readyState!==1)return;

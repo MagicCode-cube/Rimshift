@@ -14,11 +14,13 @@ const key=new T.DirectionalLight(0xffddaa,2.13);key.position.set(1,1,-1);
 const fill=new T.DirectionalLight(0xd8eaff,1.05);fill.position.set(-2,1,1);
 foreground.add(new T.HemisphereLight(0xfffaff,0xffbb9e,1.62),key,fill);
 const blob=courtShadow(scene),foot=courtShadow(scene),hoop=V(0,3.05,0);
-const pref=createComfort();
-let quality=true,screen='menu',training=false,t=0,last=0,mode='menu',freeze=0;
+const settings=createComfort(),pref=settings.camera;
+effects.setMix(settings.mix);
+renderer.shadowMap.enabled=settings.graphics.shadows;
+let quality=settings.graphics.quality==='high',screen='menu',training=false,t=0,last=0,mode='menu',freeze=0;
 function resize(){
  let scale=Math.min(devicePixelRatio,quality?1.5:1,Math.sqrt((quality?3200000:1450000)/(innerWidth*innerHeight)));
- renderer.setPixelRatio(scale);renderer.setSize(innerWidth,innerHeight,false);
+ renderer.setPixelRatio(scale*settings.graphics.scale/100);renderer.setSize(innerWidth,innerHeight,false);
  camera.aspect=eyes.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();eyes.updateProjectionMatrix();
 }
 addEventListener('resize',resize);resize();
@@ -82,7 +84,7 @@ function burst(pos,blue=false){
  burstMesh.material.opacity=1;burstMesh.visible=true;moveBurst(0)
 }
 const ring=new T.Mesh(new T.RingGeometry(.69,.735,64),new T.MeshBasicMaterial({transparent:true,opacity:.94,depthWrite:false}));ring.rotation.x=-pi/2;scene.add(ring);
-const keys=new Set(),down=k=>Number(keys.has(k)),me=V(),ai=V(),vel=V(),av=V(),flight=V(),dir=V(),adir=V();
+const heldInputs=new Map(),keys=new Set(),down=k=>Number(keys.has(k)),me=V(),ai=V(),vel=V(),av=V(),flight=V(),dir=V(),adir=V();
 let yaw,pitch,lookWait,attack,clock,score=[0,0],made=0,attempts=0,stops=0,energy,beat,botBeat,hand,carry,botHand,botCarry;
 let charge,load,block,parry,dash,back,cool,penalty,perfect,aiJump,aiStun,aiGuard,aiDash,aiLoad,aiShot,aiMove,aiSide,aiWait,aiFake,aiDrives,release,elapsed,stepBank,endTime,flashTime,tipTime,points,goal,shotQuality;
 let air=false,preSide=0,repeats=0,mouseX=0,mouseY=0;
@@ -92,7 +94,7 @@ const spectator=createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trai
 const locker=createLocker(id=>{
  if(!net.active){rival.setSkin(id);scoreUI()}
 });
-const net=createOnline(receive,()=>{ $('#prefs').hidden=true;home() },coast);
+const net=createOnline(receive,()=>{ $('#prefs').hidden=true;home() },coast,settings);
 let remoteFinish=0,remoteFake=0,remoteYaw=0,remoteFacing=0,nextSent=false,lastPacket=0,outcome=0;
 // Defensive timers count down in seconds. Only the ball handler resolves contact.
 let reach=0,remoteReach=0,raised=0,remoteRaised=0,lunge=0,remoteLunge=0;
@@ -122,7 +124,7 @@ function receive(m){
    break
  }
  case 'room':
-   screen='room';mode='menu';keys.clear();spectator.leave();
+   screen='room';mode='menu';heldInputs.clear();keys.clear();spectator.leave();
    if(document.pointerLockElement)document.exitPointerLock();
    menu.hidden=hud.hidden=overlay.hidden=$('#prefs').hidden=true;
    ink.reset();trail?.reset();flash('transparent',0);
@@ -188,7 +190,7 @@ function readOpponent(data,cues){
 }
 
 function notify(s,col='#fff7e7',d=.85){
- const o=$('#feedback');o.textContent=s;o.style.color=col;tipTime=d}
+ const o=$('#feedback');o.textContent=settings.describe(s,attack?'attack':'defense');o.style.color=col;tipTime=d}
 function flash(color,time=.25){if(color.startsWith('#'))color=color.slice(0,7)+Math.round(parseInt(color.slice(7),16)*pref.flash/100).toString(16).padStart(2,'0');$('#vignette').style.setProperty('--flash',color);flashTime=time}
 function scoreUI(){
  $('#you').textContent=String(training?made:score[0]).padStart(2,'0');$('#cpu').textContent=String(training?attempts:score[1]).padStart(2,'0');
@@ -201,6 +203,8 @@ function start(probe){
  blocks=possessions=deepDrought=0;lastDeep=false;
  training=probe;score=[0,0];made=attempts=stops=repeats=preSide=0;energy=3;reset(true,true);resume()}
 function reset(off,first=false){
+ // Do not carry a held shot or guard into another possession.
+ for(const [input,id] of heldInputs)if(!/^Key[WASD]$/.test(id)){heldInputs.delete(input);keys.delete(id)}
  playback.clear();
  const seats=net.room?.members.slice(0,2);
  hands.setSkin(seats?.find(p=>p.id===net.room.self)?.avatar??net.avatar);
@@ -225,25 +229,31 @@ function reset(off,first=false){
  yaw=off?Math.atan2(me.x,me.z):pi;pitch=off?Math.atan2(1.33,me.length()):-.09;
  remoteYaw=off?pi:0;rival.root.rotation.y=off?0:pi;
  $('#result b').textContent=$('#result small').textContent=$('#tell').textContent='';
- $('#keys').innerHTML=off?'<b>Q</b> 换手　 <b>Shift</b> 绿闪　 <b>右键</b> 后撤　 <b>轻点</b> 拜佛　 <b>按住左键</b> 投篮':'<b>Shift</b> 蓝闪　 <b>右键</b> 抢断　 <b>空格</b> 举手　 <b>左键</b> 封盖';
+ showKeys(off);
  $('#possession').textContent=off?'进攻':'防守';scoreUI();
  if(off&&!training&&!net.active&&made>=1){alertTime=4}
  if(!training)notify(off?(alertTime?'紧逼防守 · 变向拉开':'进攻回合'):'防守回合 · 留意外线',off?'#dbff5a':'#83edff',1.25)
+}
+function showKeys(off){
+ const actions=off?[['hand','换手'],['dash','突破'],['brake','后撤'],['shoot','轻点拜佛 / 按住投篮']]:
+   [['guard','蓝防'],['poke','抢断'],['raise','举手'],['block','封盖']];
+ $('#keys').innerHTML=actions.map(([id,title])=>'<b>'+settings.label(id)+'</b> '+title).join('　')
 }
 function lock(){
  if(screen!=='game'||document.pointerLockElement||document.hidden)return;
  try{view.requestPointerLock()?.catch(()=>{})}catch{}
 }
 function leaveCourt(){
- keys.clear();queued=0;
+ heldInputs.clear();keys.clear();queued=0;
  // An escaped mouse-up must never finish a held shot on resume.
  if(mode==='live'&&attack&&!layup&&charge>=0){charge=-1;quick=false}
  if(document.pointerLockElement===view)document.exitPointerLock();
 }
-function resume(){camera.fov=pref.fov;screen='game';hud.hidden=false;menu.hidden=overlay.hidden=true;keys.clear();effects.start();lock();last=performance.now()}
-const handbook=createGuide(guide,home);
+function resume(){camera.fov=pref.fov;screen='game';hud.hidden=false;menu.hidden=overlay.hidden=true;heldInputs.clear();keys.clear();effects.start();lock();last=performance.now()}
+const handbook=createGuide(guide,home,settings.describe);
 function panel(name,remote=false){
  if(spectator.active&&name==='pause')name='watchMenu';
+ settings.selectRole(spectator.active?'watch':attack?'attack':'defense');
  $('#swapOpponent').hidden=net.active||training||name==='help';
  $('#swapCourt').hidden=net.active||name==='help';
  $('#resume').disabled=false;$('#back').textContent=net.active?'退出房间':'返回主菜单';
@@ -280,10 +290,22 @@ $('#back').onclick=()=>{
  else home();
 };
 
-for(let o of all('.audio'))o.onclick=()=>{let on=effects.toggle();for(let x of all('.audio'))x.textContent='声音　'+(on?'开':'关')};
-for(let o of all('.quality'))o.onclick=()=>{quality=!quality;renderer.shadowMap.enabled=quality;nextShadow=0;resize();for(let x of all('.quality'))x.textContent='画质　'+(quality?'高':'流畅')};
+const watchHelp=$('#watchHud div').textContent;
+function updateHints(){
+ $('#watchHud div').textContent=settings.describe(watchHelp,'watch');
+ if(mode!=='menu')showKeys(attack)
+}
+updateHints();
+settings.listen(group=>{
+ if(group==='keys')updateHints();
+ if(group==='mix')effects.setMix(settings.mix);
+ if(group==='graphics'){
+   quality=settings.graphics.quality==='high';
+   renderer.shadowMap.enabled=settings.graphics.shadows;nextShadow=0;resize()
+ }
+});
 $('#full').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{}};
-for(let o of all('button'))o.addEventListener('click',()=>FX('click'));
+for(let o of all('button'))o.addEventListener('click',()=>FX('ui'));
 document.addEventListener('pointerlockchange',()=>{
  // Pointer lock can resolve after arriving at a menu or switching tabs.
  if(document.pointerLockElement===view&&screen!=='game')document.exitPointerLock();
@@ -302,26 +324,52 @@ addEventListener('mousemove',e=>{
  if((mode!=='live'&&pref.flight>0)||Math.abs(e.movementX)+Math.abs(e.movementY)>450)return;
  let s=.00195*pref.sensitivity/100;yaw-=e.movementX*s;pitch=clamp(pitch-e.movementY*s,-.89,1.32);lookWait=.86;
 });
-addEventListener('keydown',e=>{
- if(document.querySelector('dialog[open]'))return;
- if(e.code==='Escape'||e.code==='KeyP'&&screen==='game'){if(screen==='game')panel('pause');else if(screen==='help')home();return}
- if(screen==='help'){handbook.key(e);return}
- if(screen!=='game'||e.repeat)return;
- keys.add(e.code);
+function press(input){
+ const id=settings.code(input,spectator.active?'watch':attack?'attack':'defense');
+ if(!id||heldInputs.has(input))return;
+ if(id==='KeyP'){panel('pause');return}
+ if(id==='KeyV'||id==='KeyM')return;
+ heldInputs.set(input,id);
+ if(keys.has(id))return;
+ keys.add(id);
  if(spectator.active){
-   if(e.code==='KeyR')spectator.reset();
-   if(e.code==='KeyF')spectator.toggle();
+   if(id==='KeyR')spectator.reset();
+   if(id==='KeyF')spectator.toggle();
    return
  }
- if(e.code.startsWith('Shift'))skill();
- if(e.code==='KeyQ'&&attack&&mode==='live'&&!switchWait&&!penalty&&!dash&&!back&&charge<0){
+ if(id==='dash'||id==='guard')skill();
+ if(id==='hand'&&mode==='live'&&!switchWait&&!penalty&&!dash&&!back&&charge<0){
    hand=-hand;switchWait=.34;FX('bounce',.55)
  }
- if(e.code==='Space'){e.preventDefault();if(attack)primary()}
+ if(id==='shoot'||id==='block')primary();
+ if(id==='brake')brake();
+ if(id==='poke')pokeBall()
+}
+function releaseInput(input){
+ const id=heldInputs.get(input);
+ if(!id)return;
+ heldInputs.delete(input);
+ if([...heldInputs.values()].includes(id))return;
+ keys.delete(id);
+ if(id==='shoot'&&screen==='game')lift()
+}
+addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]'))return;
+ if(e.code==='Escape'){if(screen==='game')panel('pause');else if(screen==='help')home();return}
+ if(screen==='help'){handbook.key(e);return}
+ if(screen!=='game'||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
+ if(!e.repeat)press(e.code)
 });
-addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space')lift()});
-view.addEventListener('mousedown',e=>{if(screen!=='game')return;if(!document.pointerLockElement){lock();if(net.active)return}if(spectator.active)return;if(e.button===0)primary();if(e.button===2)attack?brake():pokeBall()});
-addEventListener('mouseup',e=>{if(e.button===0)lift()});
+addEventListener('keyup',e=>releaseInput(e.code));
+view.addEventListener('mousedown',e=>{
+ if(screen!=='game')return;
+ e.preventDefault();
+ if(!document.pointerLockElement){lock();if(net.active&&e.button===0)return}
+ press('Mouse'+e.button)
+});
+addEventListener('mouseup',e=>releaseInput('Mouse'+e.button));
+view.addEventListener('auxclick',e=>e.preventDefault());
 const dist=()=>me.distanceTo(ai),facing=()=>Math.cos(yaw-Math.atan2(me.x-ai.x,me.z-ai.z)),onBeat=()=>Math.min(beat,1-beat)<.165-heat*.05;
 // Very short taps are a live-dribble hesitation. The shot and the fake
 // share the first frames, so either can still be cancelled into a drive.
@@ -808,7 +856,7 @@ function update(dt){
  fake=dec(fake);fakeCooldown=dec(fakeCooldown);closeout=dec(closeout);slip=dec(slip);glideWindow=dec(glideWindow);queued=dec(queued);
  block=dec(block);parry=dec(parry);dash=dec(dash);back=dec(back);penalty=dec(penalty);cool=dec(cool);perfect=dec(perfect);
  switchWait=dec(switchWait);reach=dec(reach);remoteReach=dec(remoteReach);lunge=dec(lunge);remoteLunge=dec(remoteLunge);
- if(!attack)raised=damp(raised,down('Space')&&parry<=.38&&!block&&!reach&&mode==='live'?1:0,20,dt);
+ if(!attack)raised=damp(raised,down('raise')&&parry<=.38&&!block&&!reach&&mode==='live'?1:0,20,dt);
  aiJump=dec(aiJump);aiStun=dec(aiStun);aiGuard=dec(aiGuard);aiDash=dec(aiDash);lookWait=dec(lookWait);
  if(mode==='live'){
  const regen=attack?(training?1.5:.94):reach||parry||block?0:defense().front&&dist()<2.25?1.03:.44;
@@ -919,7 +967,7 @@ function renderPlayers(dt){
  blob.visible=ball.visible;blob.position.set(ball.position.x,.007,ball.position.z);blob.scale.setScalar(.54+ball.position.y*.24);blob.material.opacity=1/(1+ball.position.y);
 }
 function ui(){
- updateText(hudPart['pauseHint'],net.active&&!document.pointerLockElement?'点击球场锁定鼠标　/　P 暂停':'ESC  /  P　暂停');
+ updateText(hudPart['pauseHint'],net.active&&!document.pointerLockElement?'点击球场锁定鼠标　/　'+settings.label('KeyP')+' 暂停':'ESC  /  '+settings.label('KeyP')+'　暂停 / 设置');
  updateText(hudPart['clock'],training?'∞':String(Math.max(0,Math.ceil(clock))).padStart(2,'0'));hudPart['clock'].style.color=clock<4?'#ed4b32':'';
  const aiming=attack&&charge>=0&&mode==='live',beatMark=hudPart['beat'];
  if(hudPart.aim.hidden!==(mode!=='live'))hudPart.aim.hidden=mode!=='live';beatMark.setAttribute('r',aiming?10:attack?12+Math.sin(pi*beat)*16:18);
@@ -940,13 +988,13 @@ function ui(){
   else if(parry)prompt=parry>.71?'飞扑  /  左键':parry>.38?'收招':'';
   else if(attack&&charge<0){
     const type=getFinish();
-    if(closeout||fake)prompt='切入  /  SHIFT';
+    if(closeout||fake)prompt='切入  /  Shift';
     else if(type)prompt=finishNames[type]+'  /  左键';
   }else if(!attack){
-    prompt=!net.active&&aiMove==='wind'?'蓄势':aiDash>0?'绿闪  /  SHIFT':aiShot>=0?(ai.length()>6.75?'三分 · ':'')+'封盖  /  左键':raised>.5?'举手干扰':dist()<1.8&&exposed()?'切球  /  右键':''
+    prompt=!net.active&&aiMove==='wind'?'蓄势':aiDash>0?'绿闪  /  Shift':aiShot>=0?(ai.length()>6.75?'三分 · ':'')+'封盖  /  左键':raised>.5?'举手干扰':dist()<1.8&&exposed()?'切球  /  右键':''
   }
  }
- updateText(hudPart['tell'],prompt);
+ updateText(hudPart['tell'],settings.describe(prompt,attack?'attack':'defense'));
  updateText(hudPart['drive small'],attack?'DRIVE':'GUARD');
  if(hudPart.pressure.hidden!==training)hudPart.pressure.hidden=training;
  if(!training)hudPart['pressure i'].style.transform='scaleX('+heat.toFixed(3)+')';
@@ -998,7 +1046,7 @@ function frame(now){
  // The shadow camera is fixed to the court. Reuse its depth map between
  // updates, while still animating every visible mesh on each display frame.
  renderer.shadowMap.autoUpdate=false;
- if(quality&&(!same||now>=nextShadow)){
+ if(renderer.shadowMap.enabled&&(!same||now>=nextShadow)){
    renderer.shadowMap.needsUpdate=true;
    nextShadow=now+(mode==='menu'?45:14.5)
  }

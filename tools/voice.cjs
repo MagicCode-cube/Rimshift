@@ -23,8 +23,9 @@ const {once}=require('node:events');
      const connect=AudioNode.prototype.connect;
      AudioNode.prototype.connect=function(...args){
        if(this instanceof AudioWorkletNode){
+         window.playbackGain=args[0];
          window.meter=this.context.createAnalyser();
-         connect.call(this,meter);
+         connect.call(playbackGain,meter);
        }
        if(this instanceof MediaStreamAudioSourceNode)window.micTrack=this.mediaStream.getAudioTracks()[0];
        return connect.apply(this,args);
@@ -46,12 +47,25 @@ const {once}=require('node:events');
  await Promise.all(pages.map(p=>p.waitForFunction(()=>level()>.001)));
  console.log('Both audio outputs received signal via guest relay');
  await a.keyboard.press('Escape');await b.waitForSelector('#voicePanel:visible');
- await b.keyboard.press('m');await b.waitForTimeout(500);
+ await b.click('#settings .comfort');
+ const volume=(id,value)=>b.locator('#pref-'+id).evaluate((input,v)=>{input.value=v;input.dispatchEvent(new Event('input'))},value);
+ await volume('voice',0);
+ await b.waitForFunction(()=>level()<.00001);
+ await a.waitForFunction(()=>level()>.001);
+ assert.equal(await b.evaluate(()=>micTrack.readyState),'live');
+ await volume('master',50);await volume('voice',40);
+ await b.waitForFunction(()=>Math.abs(playbackGain.gain.value-.2)<.001&&level()>.0001);
+ await b.click('#default');await b.click('#prefTab3');
+ await b.click('#bindModes [data-mode=common]');await b.getByRole('button',{name:'静音其他人主键'}).click();await b.keyboard.press('n');
+ await b.click('#apply');
+ await b.keyboard.press('n');await b.waitForTimeout(500);
+ console.log('Voice mix, independent microphone and remapped mute OK');
  assert.equal(await b.evaluate(()=>level()),0);
  await b.click('#ear');await b.waitForFunction(()=>level()>.001);
  await a.click('#mic');await b.waitForFunction(()=>document.querySelector('#ear').textContent.includes('关麦'));
  assert.equal(await a.evaluate(()=>micTrack.readyState),'ended');
  await a.click('#back');await a.click('#quit');await b.waitForSelector('#club:visible');
+ await b.click('#clubAudio .comfort');await b.waitForSelector('#mixPanel:visible');await b.click('#apply');
  await b.click('#quitRoom');await b.click('#quit');
  await b.waitForFunction(()=>micTrack.readyState==='ended'&&meter.context.state==='closed');
  assert.deepEqual(errors,[]);console.log('Mute, unmute, mic stop, disconnect OK');

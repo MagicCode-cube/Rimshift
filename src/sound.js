@@ -1,8 +1,17 @@
 // Short synthesized percussion, friction and air transients, triggered by contact.
 window.effects=(()=>{
- let ac,out,buffer,enabled=true;
+ let ac,out,buffer,mix={master:100,court:100,ui:100},court,ui;
+ function setMix(value){
+   mix=value;
+   if(!ac)return;
+   for(const [node,level] of [[court,mix.court],[ui,mix.ui]]){
+     node.gain.setTargetAtTime(.5*mix.master*level/10000,ac.currentTime,.012)
+   }
+ }
  function start(){
- if(!ac){ac=new AudioContext();out=ac.createGain();out.gain.value=.5;out.connect(ac.destination);
+ if(!ac){ac=new AudioContext();court=ac.createGain();ui=ac.createGain();
+ for(const node of [court,ui]){node.gain.value=0;node.connect(ac.destination)}
+ setMix(mix);
  buffer=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);let data=buffer.getChannelData(0);for(let n=0;n<data.length;n++)data[n]=Math.random()*2-1}
  if(ac.state==='suspended')ac.resume()}
  function hit(f,to,d,amp,delay=0,noise=false,attack=.004){
@@ -12,7 +21,8 @@ window.effects=(()=>{
  env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(amp,t+attack);env.gain.exponentialRampToValueAtTime(.0001,t+d);
  src.connect(env);env.connect(out);osc.start(t);osc.stop(t+d+.02);osc.onended=()=>{src.disconnect();env.disconnect()}}
  function play(k,v=1){
- if(!ac||!enabled)return;
+ if(!ac)return;
+ out=k==='ui'?ui:court;
  let q=.92+Math.random()*.16;
  if(k==='bounce'){hit(169*q,68,.19,.64*v);hit(330*q,230,.12,.19*v);hit(1250,520,.125,.31*v,0,true);hit(183,109,.15,.08*v,.065)}
  if(k==='shoe'){hit(890*q,1630,.12,.085*v,0,false,.024);hit(1020,1240,.091,.07*v,.07);hit(2200,500,.18,.16*v,0,true)}
@@ -29,8 +39,8 @@ window.effects=(()=>{
  }
  if(k==='break'){hit(1580,580,.17,.19);hit(160,44,.34,.68,.065);hit(640,3700,.24,.46,0,true,.05)}
  if(k==='float'){hit(385,2100,.45,.37,0,true,.14);hit(126,66,.26,.32)}
- if(k==='click')hit(630,210,.085,.23);
+ if(k==='click'||k==='ui')hit(630,210,.085,.23);
  if(k==='whistle'){hit(1550,1790,.24,.14);hit(1730,1820,.23,.09)}
  }
- return {start,play,toggle(){enabled=!enabled;if(out)out.gain.value=enabled?.5:0;return enabled}}
+ return {start,play,setMix}
 })();

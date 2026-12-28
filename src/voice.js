@@ -1,14 +1,22 @@
-function createVoice(signal,transmit){
+function createVoice(signal,transmit,settings){
  const $=s=>document.querySelector(s);
  let session;
+ function volume(){
+   const {master,voice}=settings.mix;
+   return master*voice/10000
+ }
+ settings.listen(group=>{
+   if(group==='mix'&&session?.output)session.output.gain.setTargetAtTime(volume(),session.ctx.currentTime,.012);
+   if(group==='keys')draw()
+ });
  function draw(){
    const s=session;
    $('#voiceHud').hidden=$('#voicePanel').hidden=!s;
    if(!s)return;
    const mic=s.error||(!s.node?'语音准备中':s.pending?'等待授权':s.track?'麦克风开':'麦克风关');
    const ear=s.muted?'已静音其他人':s.peers.size?s.peers.size+' 人开麦':'其他人关麦';
-   $('#micState').textContent=$('#mic').textContent='V　'+mic;
-   $('#earState').textContent=$('#ear').textContent='M　'+ear;
+   $('#micState').textContent=$('#mic').textContent=settings.label('KeyV')+'　'+mic;
+   $('#earState').textContent=$('#ear').textContent=settings.label('KeyM')+'　'+ear;
    $('#micState').classList.toggle('green',!!s.track);
    $('#earState').classList.toggle('blue',s.peers.size>0&&!s.muted);
    $('#mic').disabled=$('#ear').disabled=!s.node||!!s.failed;
@@ -24,7 +32,8 @@ function createVoice(signal,transmit){
        if(session!==s)return;
        const node=s.node=new AudioWorkletNode(ctx,'court-voice',{outputChannelCount:[1]});
        node.port.onmessage=e=>{if(session===s&&s.track)transmit(e.data)};
-       node.connect(ctx.destination);
+       s.output=ctx.createGain();s.output.gain.value=volume();
+       node.connect(s.output);s.output.connect(ctx.destination);
        ctx.resume().catch(()=>{});
      }catch{
        s.failed=true;s.error=isSecureContext?'语音不可用':'语音需本机入口或 HTTPS';
@@ -79,11 +88,17 @@ function createVoice(signal,transmit){
    if(session?.ctx?.state==='suspended')session.ctx.resume().catch(()=>{});
  }
  addEventListener('pointerdown',unlock);
+ $('#view').addEventListener('mousedown',e=>{
+   if(!session||!$('#prefs').hidden)return;
+   const id=settings.code('Mouse'+e.button);
+   if(id==='KeyV')toggle();
+   if(id==='KeyM')mute()
+ });
  addEventListener('keydown',e=>{
    unlock();
    if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!session||!$('#prefs').hidden)return;
-   if(e.code==='KeyV')toggle();
-   if(e.code==='KeyM')mute();
+   if(settings.code(e.code)==='KeyV')toggle();
+   if(settings.code(e.code)==='KeyM')mute();
  });
  function peers(ids){
    const s=session;if(!s)return;

@@ -16,7 +16,7 @@
 <button id="practice"><strong>自由练习</strong><small>SHOOTAROUND</small><span>↗</span></button>
 <button id="help"><strong>玩法说明</strong><small>HOW TO PLAY</small><span>↗</span></button><button id="chooseOpponent" aria-label="选择人机对手"><span class="cpuEmblem">07</span><span class="opCaption">选择对手<b id="opName">KAI</b></span><i>⇄</i></button></nav>
 </section>
-<footer><button id="editProfile"></button><div class="options"><button class="comfort">视角设置</button><button class="audio">声音　开</button><button class="quality">画质　高</button><button id="full">全屏　⛶</button></div></footer></div>
+<footer><button id="editProfile"></button><div class="options"><button class="comfort" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg>设置</button><button id="full">全屏　⛶</button></div></footer></div>
 <dialog id="mapSelect" aria-labelledby="mapTitle">
  <div class="mapTop"><div><div class="eyebrow"><i></i> RIMSHIFT　 /　 COURTS</div><h2 id="mapTitle">选择球场</h2></div><button id="mapCancel" aria-label="关闭地图选择">返回　×</button></div>
  <div class="mapGrid">
@@ -70,7 +70,7 @@
 <div id="members"></div>
 <div id="instruction" role="status"></div>
 <div class="actions"><button id="readyUp" class="main">准备</button><button id="yieldSeat">让位到队尾</button></div>
-<div id="clubAudio"></div>
+<div id="clubAudio"><button class="comfort">声音设置</button></div>
 <button id="quitRoom">退出房间</button>
 </section></div>
 <dialog id="confirmLeave" class="card">
@@ -121,17 +121,48 @@
 </div>
 <div id="stats"></div><div id="roster" hidden></div>
 <div class="options" id="voicePanel" hidden><button id="mic"></button><button id="ear"></button></div>
-<div class="options" id="settings"><button id="swapOpponent" hidden>更换对手</button><button id="swapCourt" hidden>切换地图</button><button class="audio">声音　开</button><button class="quality">画质　高</button><button class="comfort">视角设置</button></div>
+<div class="options" id="settings"><button id="swapOpponent" hidden>更换对手</button><button id="swapCourt" hidden>切换地图</button><button class="comfort" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg>设置</button></div>
 <div class="actions"><button id="resume" class="main">继续比赛</button><button id="back">返回主菜单</button></div>
 </section></div>
-<div id="prefs" class="screen" hidden>
+<div id="prefs" class="screen" role="dialog" aria-modal="true" aria-labelledby="prefTitle" hidden>
 <section class="card">
-<div class="eyebrow"><i></i> CAMERA　 /　 MOTION</div>
-<h2>视角与舒适度</h2>
-<div class="presets"><button id="steady">一键减晕</button><button id="default">恢复默认</button></div>
-<div id="sliders"></div>
-<div class="note">减晕模式固定视野，关闭晃动、镜头跟随、闪光和屏幕边缘特效。跳跃和出手仍会播放动作。</div>
-<div class="actions"><button id="apply" class="main">完成　↗</button></div>
+ <div class="prefHead">
+  <div><div class="eyebrow"><i></i> RIMSHIFT　/　SETTINGS</div><h2 id="prefTitle">设置</h2></div>
+  <button id="closePrefs" aria-label="关闭设置">ESC　×</button>
+ </div>
+ <div class="prefBody">
+  <div id="prefTabs" role="tablist" aria-orientation="vertical" aria-label="设置分类">
+   <button role="tab" aria-controls="mixPanel"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg>声音</button>
+   <button role="tab" aria-controls="graphicsPanel"><svg viewBox="0 0 24 24"><path d="M2 4h20v13H2zM12 17v4m-5 0h10"/></svg>画面</button>
+   <button role="tab" aria-controls="cameraPanel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>视角</button>
+   <button role="tab" aria-controls="keysPanel"><svg viewBox="0 0 24 24"><path d="M1 5h22v14H1zM5 9h.1M10 9h.1M15 9h.1M19 9h.1M5 12h.1M10 12h.1M15 12h.1M19 12h.1M8 16h8"/></svg>键位</button>
+  </div>
+  <div class="prefPages">
+   <section role="tabpanel" id="mixPanel">
+    <div class="prefHeading"><h3>音量</h3></div>
+    <div id="mixRows"></div>
+   </section>
+   <section role="tabpanel" id="graphicsPanel" hidden>
+    <div class="prefHeading"><h3>画质</h3><button id="displayMode">全屏显示</button></div>
+    <div id="qualityOptions"><button data-quality="high"><strong>高画质</strong></button><button data-quality="low"><strong>流畅</strong></button></div>
+    <div id="graphicsRows"></div>
+    <div class="prefLine"><span>动态阴影</span><button role="switch" id="shadows" aria-label="动态阴影"></button></div>
+   </section>
+   <section role="tabpanel" id="cameraPanel" hidden>
+    <div class="prefHeading"><h3>视角</h3><button id="steady" title="关闭晃动、变焦、追球与闪光">一键减晕</button></div>
+    <div id="sliders"></div>
+   </section>
+   <section role="tabpanel" id="keysPanel" hidden>
+    <div id="bindModes" role="group" aria-label="操作场景">
+     <button data-mode="attack">进攻</button><button data-mode="defense">防守</button><button data-mode="common">通用</button><button data-mode="watch">观战</button>
+    </div>
+    <div class="bindHeader"><span>动作</span><span>主键</span><span>副键</span></div>
+    <div id="bindRows"></div>
+    <div id="bindHint" role="status"></div>
+   </section>
+  </div>
+ </div>
+ <div class="prefFoot"><button id="default">↺　恢复本页默认</button><span id="saveHint" role="status"></span><div class="actions"><button id="apply" class="main">完成　↗</button></div></div>
 </section>
 </div>
 <div id="error" hidden>未能启动 3D 球场。请使用开启硬件加速的新版 Edge 或 Chrome 浏览器。</div>
@@ -139,7 +170,7 @@
 <script src="src/baita-batch.js"></script><script src="src/baita-surface.js"></script><script src="src/baita-north.js"></script><script src="src/baita-academic.js"></script>
 <script src="src/baita-border.js"></script><script src="src/baita-track.js"></script><script src="src/baita-flag.js"></script><script src="src/baita-blocks.js"></script>
 <script src="src/baita.js"></script><script src="src/courts.js"></script>
-<script src="vendor/three.min.js"></script><script src="src/roster.js"></script><script src="src/cloud-bank.js"></script><script src="src/atmosphere.js"></script><script src="src/sideline.js"></script><script src="src/harbour.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/faces.js"></script><script src="src/rival.js"></script><script src="src/athlete.js"></script><script src="src/sound.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/playback.js"></script><script src="src/spectator.js"></script><script src="src/locker.js"></script><script src="src/game.js"></script>
+<script src="vendor/three.min.js"></script><script src="src/roster.js"></script><script src="src/cloud-bank.js"></script><script src="src/atmosphere.js"></script><script src="src/sideline.js"></script><script src="src/harbour.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/faces.js"></script><script src="src/rival.js"></script><script src="src/athlete.js"></script><script src="src/sound.js"></script><script src="src/bindings.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/playback.js"></script><script src="src/spectator.js"></script><script src="src/locker.js"></script><script src="src/game.js"></script>
 </body></html>
 
 
