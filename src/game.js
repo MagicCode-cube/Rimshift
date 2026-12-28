@@ -44,7 +44,7 @@ function moveBurst(dt){
  burstMesh.instanceMatrix.needsUpdate=true
 }
 let nextShadow=0,halfWidth=9,halfEnd=11.925;
-const coast=createCourts(scene,id=>{
+const coast=createCourts(scene,(id,orientation=1)=>{
  nextShadow=0;gear.setCourt(id);
  const campus=id==='baita';
  camera.far=campus?392:220;camera.updateProjectionMatrix();
@@ -54,7 +54,7 @@ const coast=createCourts(scene,id=>{
    if(out(ai))limit(ai)
  }
  key.color.setHex(id==='bay'?0xffddaa:0xfff3d9);
- key.position.set(id==='bay'?1:-1,1,campus?.4:-1)
+ key.position.set(id==='bay'?1:-orientation,1,campus?.4*orientation:-1)
 });
 const updateText=(node,value)=>{if(node.textContent!==value)node.textContent=value};
 const hudPart=Object.fromEntries(['pauseHint','clock','beat','aim','range','power','zone','wipe','feedback','tell','drive small','pressure','pressure i'].map(key=>[key,$('#'+key)]));
@@ -90,7 +90,8 @@ let charge,load,block,parry,dash,back,cool,penalty,perfect,aiJump,aiStun,aiGuard
 let air=false,preSide=0,repeats=0,mouseX=0,mouseY=0;
 let shotContact=0;
 const playback=createRemoteView(),shownPosition=V();
-const spectator=createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,FX,gear,hoop});
+const crown=createCrown(scene);
+const spectator=createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,FX,gear,hoop,crown});
 const locker=createLocker(id=>{
  if(!net.active){rival.setSkin(id);scoreUI()}
 });
@@ -103,6 +104,12 @@ let switchWait=0;
 const blueDir=V();
 const outcomes=['','命中','未命中','踩线出界','进攻超时','遭到封盖','被蓝防抢断','被切球抢断'];
 function receive(m){
+ if(m.type==='standings'){
+   const room=net.room;
+   spectator.setChampion(room);
+   hud.classList.toggle('vsChampion',!!room.champion&&room.ids[1-room.ids.indexOf(room.self)]===room.champion);
+   return
+ }
  if(m.type==='watch'||m.type==='round'||m.type==='done')$('#rotation').hidden=true;
  if(spectator.active){
    if(m.type==='state')return spectator.state(m);
@@ -200,6 +207,7 @@ function scoreUI(){
  right.textContent=training?'出手':room?room.names[room.ids.find(id=>id!==room.self)]:coastRoster[locker.id].name;
  $('#target').textContent=training?'自由练习　/　命中率 '+(attempts?Math.round(made/attempts*100):0)+'%':'先得 11 分'}
 function start(probe){
+ coast.beginMatch();
  blocks=possessions=deepDrought=0;lastDeep=false;
  training=probe;score=[0,0];made=attempts=stops=repeats=preSide=0;energy=3;reset(true,true);resume()}
 function reset(off,first=false){
@@ -272,6 +280,7 @@ function panel(name,remote=false){
  if(helping)handbook.open();
 }
 function home(){
+ hud.classList.remove('vsChampion');
  screen=mode='menu';leaveCourt();spectator.leave();net.close();coast.restore();
  $('#rotation').hidden=$('#prefs').hidden=true;
  ink.reset();trail?.reset();freeze=0;runLines.getAnimations().forEach(x=>x.cancel());
@@ -1030,9 +1039,13 @@ function frame(now){
  let dt=clamp((now-last)/1000,0,.06);last=now;
  if(screen==='game'||screen==='menu')t+=dt;else dt=0;
  if(freeze>0){freeze-=dt;dt*=.08}
- if(mode==='menu')cover(dt);else if(spectator.active)spectator.draw(dt,t);else{
+ if(mode==='menu'){crown.hide();cover(dt)}else if(spectator.active)spectator.draw(dt,t);else{
  if(dt){let n=Math.ceil(dt*120);for(let i=0;i<n;i++)update(dt/n)}
  renderPlayers(dt);ui();publish(now);
+ const room=net.room;
+ if(room?.champion&&room.ids[1-room.ids.indexOf(room.self)]===room.champion)
+   crown.show(rival,camera,ball,t);
+ else crown.hide();
  trail?.update({dt,t,me,ai:shownPosition,ball:ball.position,air,attack,training,dash:attack?glidingTrail():blueVelocity(),aiDash:attack?Number(aiGuard>.72||remoteLunge>.48):aiDash,speed:vel.length(),goal,blocked:swat?.hit});
  if(swat)projected.copy(swat.point).project(camera);
  else if(stealAnim)projected.copy(held.position).project(eyes);

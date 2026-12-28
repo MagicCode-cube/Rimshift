@@ -27,13 +27,13 @@ function watchTrack(initial,motion,now,preroll=85){
  return {push,sample}
 }
 
-function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,FX,gear,hoop}){
+function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,FX,gear,hoop,crown}){
  const $=s=>document.querySelector(s),pi=Math.PI,V=()=>new THREE.Vector3();
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
  const actors=[rival],point=V(),move=V(),focus=V(),axis=V(),impact=V(),grip=V();
  const call=$('#watchCall'),styles=['','高手上篮','指尖挑篮','低手上篮','凌空换手'];
  let tracks,owner,ids,score,yaw,pitch,paused,active=false,auto,cut,distance,clock=0;
- let previous,shown,notice,life,priority,runs;
+ let previous,shown,notice,life,priority,runs,paint,champion=-1;
  const rings=[0xd6ff44,0xff7953].map(color=>{
    const ring=new THREE.Mesh(new THREE.RingGeometry(.46,.49,48),new THREE.MeshBasicMaterial({
      color,transparent:true,opacity:.82,depthWrite:false
@@ -48,12 +48,19 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    auto=false;camera.fov=pref.fov;camera.position.set(7,5.2,10);
    yaw=Math.atan2(7,5.8);pitch=-.37
  }
+ function setChampion(room){
+   champion=room.ids.slice(0,2).indexOf(room.champion)
+ }
  function enter(m,room){
    if(!active){reset();auto=true;cut=true}
    if(!actors[1]){
      actors.push(createAthlete(true));scene.add(actors[1].root)
    }
    active=true;paused=m.paused;owner=m.owner;score=m.score;ids=room.ids.slice(0,2).map(id=>room.names[id]);
+   setChampion(room);
+   crown.hide();
+   paint??=createWatchPaint(scene);
+   paint.reset();
    hud.classList.add('watching');$('#watchHud').hidden=false;
    $('.team .playerName').textContent=ids[0];
    $('#cpu').nextSibling.textContent=ids[1];
@@ -73,10 +80,14 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    });
    shown=tracks.map(track=>track.sample(now));
    previous=m.states[owner]?shown:null;
+   // Late spectators should see an in-progress guard or dash without
+   // replaying the whistle or the sound of an earlier scoring event.
+   if(previous&&!shown[owner].data[19])paintSkills(shown[owner].data,shown[1-owner].data,shown[owner].cues);
  }
  function leave(){
    if(!active)return;
    active=paused=false;actors[1].root.visible=false;
+   crown.hide();paint.reset();champion=-1;
    for(const ring of rings)ring.visible=false;
    trail?.reset();ink.reset();call.hidden=true;
    hud.classList.remove('watching');$('#watchHud').hidden=true;
@@ -149,7 +160,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
      if(stolen)ball.position.lerp(actors[1-owner].root.localToWorld(point.set(-.2,.93,.35)),ease(ended/.23));
      ball.rotateX(-dt*(h[19]===5?15:5.7))
    }
-   point.copy(root.position);point.y=2.26+jump+.25*Math.max(gather,data[26]);point.project(camera);
+   point.copy(root.position);point.y=(i===champion?2.59:2.26)+jump+.25*Math.max(gather,data[26]);point.project(camera);
    const tag=tags[i];tag.hidden=Math.abs(point.z)>1||Math.abs(point.x)>.97||Math.abs(point.y)>.96;
    tag.style.left=(50+point.x*50)+'%';tag.style.top=(50-point.y*50)+'%';
  }
@@ -178,11 +189,20 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    life=duration;priority=rank;notice=ids[defense?1-owner:owner]+'　'+text;
    call.className=(defense?'defense ':'')+(rank===4?'result':'')
  }
+ function paintSkills(h,d,cues,a=[],b=[],old=[]){
+   if(!pref.splash)return;
+   const rising=(n,p)=>n>0&&(!p||n>p+.09);
+   if(rising(h[10],a[10]))paint.start(owner,'dash',h[0],h[1],h[30]);
+   else if(rising(cues[2],old[2]))paint.start(owner,'back',h[0],h[1],h[30]);
+   if(rising(d[27],b[27]))paint.start(1-owner,'lunge',d[0],d[1],d[30]);
+   else if(rising(d[5],b[5]))paint.start(1-owner,'guard',d[0],d[1],d[30])
+ }
  function events(dt,h,d,cues){
    life-=dt;
    const [style,fake,back,points,contact]=cues;
    const a=previous?.[owner].data||[],b=previous?.[1-owner].data||[],old=previous?.[owner].cues||[];
    const result=h[19];
+   if(!a[19])paintSkills(h,d,cues,a,b,old);
    if(result){
      const label=['','命中  +'+h[20],'未命中','踩线出界','进攻超时','封盖','蓝防抢断','切球抢断'][result];
      announce(label||'回合结束',result>=5,4);
@@ -195,6 +215,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    }else{
      if(h[10]&&!a[10]){announce('突破',false,1);ink.hit('dash');FX('dash')}
      if(d[5]&&!b[5]){announce('蓝防',true,2);ink.hit('guard');FX('dash')}
+     if(d[27]&&!b[27])announce('蓝防飞扑',true,2);
      if(d[25]&&!b[25])announce('伸手切球',true,1);
      if(d[4]&&!b[4]){announce('起跳封堵',true,2);FX('shoe')}
      if(fake&&!old[1])announce('投篮假动作',false,2);
@@ -221,8 +242,11 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    drawActor(1-owner,step,h,0);drawActor(owner,step,h,cues[0]);
    placeTags();
    ball.visible=blob.visible=true;blob.position.set(ball.position.x,.007,ball.position.z);
+   if(champion>=0)crown.show(actors[champion],camera,ball,clock);
+   else crown.hide();
    blob.material.opacity=1/(1+ball.position.y);
    events(step,h,d,cues);
+   paint.update(step,actors,pref.splash/100);
    if(step)trail?.update({dt:step,t:clock,me:actors[owner].root.position,ai:actors[1-owner].root.position,
      eyePosition:camera.position,ball:ball.position,air:h[13],dash:h[10]||(cues[0]===4&&!h[13]),
      aiDash:d[5]>.72||d[27]>.48,goal:h[19]===1,blocked:h[19]===5});
@@ -233,7 +257,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    $('#target').textContent=paused?'场上暂停':(ids[owner]+' 进攻　·　先得 11 分');
    $('#pauseHint').textContent=document.pointerLockElement?'ESC　观战菜单':'点击球场控制镜头';
  }
- return {enter,leave,look,reset,draw,get active(){return active},get paused(){return paused},
+ return {enter,leave,look,reset,draw,setChampion,get active(){return active},get paused(){return paused},
    toggle(){auto=!auto;cut=auto},state(m){tracks[m.seat].push(m.data,m.motion,performance.now())},
    pause(value){paused=value}};
 }

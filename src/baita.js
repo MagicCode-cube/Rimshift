@@ -1,8 +1,9 @@
 // The survey frame follows the court axes. See docs/baita-references.md.
-// Place the north basket of the fourth court exactly at the game's origin.
+// The menu uses the centre aisle. In play, a rigid transform of the entire
+// campus puts the chosen rim at the unmodified game's origin, facing +Z.
 window.buildBaita=function(world){
  const T=THREE,pi=Math.PI,clock={value:0},district=new T.Group();
- district.position.set(-8,0,24.425);world.add(district);
+ world.add(district);
  const B=baitaBatches(T,district);
  let seed=501219;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -11,12 +12,13 @@ window.buildBaita=function(world){
  }
  world.fog=new T.FogExp2(0xdfe9ed,.00408);
  const sun=new T.DirectionalLight(0xffe7c9,2.63);
- sun.position.set(-113,91,60);sun.target.position.set(-6,0,20);sun.castShadow=true;
+ sun.position.set(-105,91,35.575);sun.target.position.set(2,0,-4.425);sun.castShadow=true;
  sun.shadow.mapSize.set(3072,3072);
  Object.assign(sun.shadow.camera,{left:-74,right:74,top:74,bottom:-74,near:1,far:265});
  sun.shadow.bias=-.00015;sun.shadow.normalBias=.044;
  const bounce=new T.DirectionalLight(0xc5ddf6,.42);bounce.position.set(6,5,-4);
- world.add(new T.HemisphereLight(0xe4f0ff,0xd3cbc4,1.56),sun,sun.target,bounce);
+ world.add(new T.HemisphereLight(0xe4f0ff,0xd3cbc4,1.56));
+ district.add(sun,sun.target,bounce);
  const clouds=new T.Texture(),image=new Image();
  clouds.wrapS=T.RepeatWrapping;image.src=window.valeClouds;
  const sky=new T.Mesh(new T.SphereGeometry(365,48,32),new T.ShaderMaterial({
@@ -63,11 +65,14 @@ window.buildBaita=function(world){
  // volumes. Instance the 27 non-interactive backstops around it.
  const facing=[],banks=[[],[],[],[]],pose=new T.Object3D();
  for(const x of [-47,-29.8,-12.1,8,24,40,56])for(const z of [-12,20])for(const side of [-1,1]){
-   if(x===8&&z===-12&&side===-1)continue;
    pose.position.set(x,0,z+side*12.425);pose.rotation.y=side===1?pi:0;
    pose.updateMatrix();const frame=pose.matrix.clone();
    facing.push(frame);banks[(z<0?0:2)+(side<0?0:1)].push(frame)
  }
+ // Site indices are shared by solo play and the room server. North-west,
+ // north-east, south-west, south-east. The fifth frame is preview only.
+ const sites=[banks[0][0],banks[0][6],banks[3][0],banks[3][6],banks[0][3]];
+ const batches=[];
  function repeat(g,m,name,shadow=true){
    // Cull by baseline, so looking at the school does not also submit every
    // backstop behind the player. Use tight boxes for these very long rows.
@@ -75,11 +80,13 @@ window.buildBaita=function(world){
    for(const frames of banks){
      const o=new T.InstancedMesh(g,m,frames.length);o.name=name;
      frames.forEach((v,i)=>o.setMatrixAt(i,v));o.castShadow=shadow;o.receiveShadow=true;district.add(o);
-     o.computeBoundingBox();const bounds=o.boundingBox.clone().translate(district.position).expandByScalar(6);
+     o.computeBoundingBox();o.computeBoundingSphere();
+     const bounds=o.boundingBox.clone().expandByScalar(6);
+     batches.push({o,frames});
      rows.push({o,bounds})
    }
    return camera=>{
-     view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+     view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(district.matrixWorld));
      for(const row of rows)row.o.visible=view.intersectsBox(row.bounds)
    }
  }
@@ -199,7 +206,7 @@ window.buildBaita=function(world){
  // Contact shading keeps the rim foot, plants and walls grounded even on
  // machines where dynamic shadow maps are disabled.
  for(const v of facing)shadows.push([v.elements[12],.005,v.elements[14]-2.25*v.elements[10],1.66,1.55]);
- shadows.push([8,.005,-26.675,1.8,1.8],[-33,.007,-44.9,80,4],[9,1.09,-48,23,4],
+ shadows.push([-33,.007,-44.9,80,4],[9,1.09,-48,23,4],
    [-70,.004,1,10,117],[27,.004,44,95,9],[66,.003,-4,5,111]);
  const oc=document.createElement('canvas');oc.width=oc.height=128;
  const ctx=oc.getContext('2d'),g=ctx.createRadialGradient(64,64,1,64,64,64);
@@ -210,6 +217,25 @@ window.buildBaita=function(world){
  shadows.forEach(([x,y,z,w,h],i)=>{pose.position.set(x,y,z);pose.rotation.set(0,0,0);pose.scale.set(w,1,h);pose.updateMatrix();soft.setMatrixAt(i,pose.matrix)});
  district.add(soft);
  const updateLOD=B.finish();
+ let spot;
+ function setSpot(index){
+   if(spot===index)return;
+   const rim=sites[index<0?4:index];
+   if(!rim)return;
+   spot=index;
+   const sign=rim.elements[10];
+   district.position.set(-sign*rim.elements[12],0,-sign*rim.elements[14]);
+   district.rotation.y=sky.rotation.y=sign<0?pi:0;
+   district.updateMatrixWorld(true);
+   // Replace just the selected visual duplicate with the physics hoop. Keep
+   // GPU buffers and full-row local-space bounding volumes across matches.
+   for(const {o,frames} of batches){
+     let count=0;
+     for(const frame of frames)if(frame!==rim)o.setMatrixAt(count++,frame);
+     o.count=count;o.instanceMatrix.needsUpdate=true
+   }
+ }
+ setSpot(-1);
  // Prime the far side too. The first crossover beyond the rim can rotate
  // the view by 180 degrees in half a second. Uploading the track and signs
  // on that frame would stall the dribble. The normal frame clears this pass
@@ -219,12 +245,13 @@ window.buildBaita=function(world){
    const bit=quality?1:2;
    if(primed&bit)return;
    const probe=new T.PerspectiveCamera(110,1.65,.1,392);
-   probe.position.set(1,111,21);probe.lookAt(0,0,20);probe.updateMatrixWorld();
+   probe.position.set(9,111,-3.425).applyMatrix4(district.matrixWorld);
+   probe.lookAt(new T.Vector3(8,0,-4.425).applyMatrix4(district.matrixWorld));probe.updateMatrixWorld();
    showFrames(probe);showGlass(probe);
    renderer.render(scene,probe);
    primed|=bit
  }
- return {sky,ready,prime,update(t,quality,camera){
+ return {sky,ready,prime,setSpot,get spot(){return spot},update(t,quality,camera){
    clock.value=t;
    if(camera){
      camera.updateMatrixWorld();updateLOD(camera);showFrames(camera);showGlass(camera)

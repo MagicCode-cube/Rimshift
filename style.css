@@ -236,6 +236,9 @@ button:disabled{opacity:.62}
 #roomInfo{right:3.4%;top:9%;padding:.35rem .75rem;font-size:.8rem}
 #roster{font-size:.98rem;color:#92e7ff;line-height:1.8;max-height:7rem;overflow:auto;margin-bottom:1rem}
 #hud.watching #ink{opacity:.8}
+@media(min-aspect-ratio:6/5){
+ #hud.vsChampion #feedback{left:20%;top:24%}
+}
 #hud.watching :is(#rush,#wipe,#aim,#tell,#feedback,#result,#pressure,#controls){display:none}
 #hud.watching #score,#hud.watching #target{opacity:1}
 #watchHud,#rotation{left:50%;transform:translateX(-50%);text-align:center;padding:.85rem 1.4rem;white-space:nowrap}
@@ -255,6 +258,58 @@ button:disabled{opacity:.62}
 dialog.card{border:0;color:var(--cream)}
 dialog::backdrop,#club{background:#050a1ac9;backdrop-filter:blur(8px)}
 #club{display:grid;place-items:center}
+#club>.card{
+ width:min(73rem,95vw);padding:2rem 2.45rem 1.65rem;display:grid;
+ grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:2.55rem;
+ background:radial-gradient(ellipse at 87% -24%,#55412c,transparent 42%),linear-gradient(115deg,#182c46,#0a1326 72%)
+}
+.seatPanel,.standings{min-width:0}
+.standings{--gold:#ffda69;position:relative;padding-left:1.75rem;border-left:1px solid #ffffff1a}
+.rankHead,.rankHero{display:flex;align-items:center;gap:.88rem}
+.rankHead{margin-bottom:1.05rem}
+.rankHead h2{margin:0;font-size:1.55rem}
+.rankHead>b{font:italic 900 .76rem Arial;letter-spacing:.13em;color:#d9b469;margin-left:auto}
+.rankMark,#leaderIcon:empty,.champion .portrait:after,#leaderIcon .portrait:after{
+ background:linear-gradient(156deg,#fffbe0 14%,#ffdc62 39%,#ffab25 69%,#ffe48e 82%);
+ clip-path:polygon(0 17%,29% 42%,50% 0,71% 42%,100% 17%,86% 77%,14% 77%,14% 87%,86% 87%,84% 100%,16% 100%);
+ width:1.84rem;height:1.39rem;display:block;transform:rotate(-9deg)
+}
+.rankHero{
+ min-height:5.35rem;position:relative;isolation:isolate;overflow:hidden;padding:.8rem 1.45rem;
+ background:linear-gradient(105deg,#4d3920,#302a2a 56%,#554027);
+ clip-path:polygon(.9rem 0,100% 0,100% calc(100% - .9rem),calc(100% - .9rem) 100%,0 100%,0 .9rem)
+}
+.rankHero:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(119deg,#ffda6921 0 .22rem,transparent .22rem .52rem);mask-image:linear-gradient(90deg,transparent 60%,#000)}
+.rankHero:after{content:"";position:absolute;inset:auto 0 0;height:.15rem;background:linear-gradient(90deg,#ffac18,#fff3ac 20%,#ffc55476,transparent)}
+.rankHero div:nth-child(2){min-width:0}
+.rankHero strong,.rankPlayer b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rankHero strong{font-size:1.28rem}
+.rankHero small{font-weight:800;letter-spacing:.18em;color:var(--gold);font-size:.8rem}
+.rankHero>b{white-space:nowrap;margin-left:auto;font:italic 1000 1.65rem Bahnschrift,"Microsoft YaHei";color:var(--gold)}
+#leaderIcon:empty{margin:.5rem .75rem;opacity:.76}
+#leaderIcon .portrait{width:3.25rem}
+.rankGrid{display:grid;align-items:center;text-align:center;grid-template-columns:2.2rem minmax(0,1fr) repeat(5,2.95rem)}
+.rankGrid>span:nth-child(2){display:flex;align-items:center;text-align:left;gap:.65rem}
+.rankCols{font-weight:800;font-size:.81rem;color:#adc2d6;padding:.97rem 0 .55rem}
+.rankGrid>span:nth-child(3){color:var(--gold)}
+#rankRows{overflow:auto;max-height:31vh;scrollbar-width:thin;scrollbar-color:#45617b transparent}
+.rankPlayer{min-height:3.36rem;background:#1f334e88;border-bottom:.12rem solid #0f1729;font:700 1rem Bahnschrift,Arial}
+.rankPlayer>span:first-child{color:#90a6c4;font-style:italic;font-size:.88rem}
+.rankPlayer>span:nth-child(3){font-size:1.32rem;font-style:italic}
+.rankPlayer b{font:800 .95rem "Microsoft YaHei"}
+.rankPlayer .portrait{width:2.06rem;border-radius:50%}
+.rankPlayer.champion,#members>.champion{background:linear-gradient(110deg,#72511e88,#a06b2421);color:#fff3bf;border-color:#ffc344}
+.rankPlayer.champion>span:first-child{color:var(--gold)}
+#club .champion .portrait,#leaderIcon .portrait{position:relative;border-radius:50%;box-shadow:0 0 0 .12rem #ffe68b,0 0 .84rem #ffae32ab}
+.champion .portrait:after,#leaderIcon .portrait:after{content:"";position:absolute;top:-.53rem;left:-.18rem;width:1.19rem;height:.91rem;transform:rotate(-22deg)}
+#leaderIcon .portrait:after{width:1.62rem;height:1.2rem;top:-.65rem}
+.rankRules,.rankNote{color:#c2d2e6;font-size:.82rem;line-height:1.6;margin-top:.75rem}
+.rankNote{color:#97aec8;margin-top:.32rem}
+@media(max-width:730px){
+ #club>.card{grid-template-columns:1fr;gap:1.25rem;width:min(42rem,96vw);padding:2rem 1.65rem}
+ .standings{border-left:0;padding:0}
+ .rankGrid{grid-template-columns:1.95rem minmax(0,1fr) repeat(5,2.55rem)}
+}
 #username{display:block;width:100%;color:white;font:inherit;font-size:1.25rem;font-weight:700;padding:.9rem;background:var(--ink);border:1px solid #60728b;margin:.55rem 0;user-select:text}
 #avatars{border:0;padding:0;display:flex;justify-content:space-between;margin:1.35rem 0}
 #avatars legend{margin-bottom:.7rem}

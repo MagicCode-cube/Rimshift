@@ -37,9 +37,21 @@ function send(ws,msg){if(ws?.readyState===1)ws.send(JSON.stringify(msg))}
 function broadcast(r,msg){for(const p of r.players)send(p.ws,msg)}
 // Seats outlive sockets. Only the first two seats can control a match.
 const grace=Number(process.env.RIMSHIFT_GRACE_MS)||30000;
+// Keep the playing queue and the standings independent. The last tie breaker
+// retains the belt on a dead tie, even after the queue rotates.
+function standings(r){
+ const order=r.players.slice().sort((a,b)=>b.wins-a.wins||b.total-a.total||
+   (b.blocks+b.steals)-(a.blocks+a.steals)||b.plays-a.plays||
+   Number(b.id===r.champion)-Number(a.id===r.champion)||a.id-b.id);
+ r.champion=order[0]?.wins?order[0].id:null;
+ return order.map(p=>p.id)
+}
 function roster(r){
- const members=r.players.map(({id,name,avatar,ready,mic,ws})=>({id,name,avatar,ready,mic,online:!!ws}));
+ const ranking=standings(r);
+ const members=r.players.map(({id,name,avatar,ready,mic,ws,wins,total,blocks,steals,plays})=>
+   ({id,name,avatar,ready,mic,online:!!ws,wins,total,blocks,steals,plays}));
  for(const p of r.players)send(p.ws,{type:'roster',code:r.code,self:p.id,members,turn:r.turn,
+   ranking,champion:r.champion,spot:r.spot,
    court:r.court,phase:r.phase,notice:r.notice,continuing:r.continuing,score:r.score,owner:r.owner});
 }
 function watch(r,p){
@@ -47,6 +59,7 @@ function watch(r,p){
 }
 function round(r,fresh=false){
  r.turn++;r.states=[null,null];r.motion=[null,null];
+ r.action={};
  r.players.forEach((p,i)=>{
    if(i>=2)return watch(r,p);
    send(p.ws,{type:'round',turn:r.turn,fresh,attack:i===r.owner,score:[r.score[i],r.score[1-i]]});
@@ -63,6 +76,12 @@ function ready(r,p,m){
  p.ready=m.on;
  if(r.players.length<2||!r.players.slice(0,2).every(s=>s.ws&&s.ready))return roster(r);
  const paused=r.phase==='paused';
+ if(!paused&&!r.continuing){
+   // Draw without an immediate repeat. Disconnects, pause and possession
+   // changes preserve both the current site and the unfinished box score.
+   if(r.court==='baita')r.spot=r.spot==null?randomInt(4):(r.spot+1+randomInt(3))%4;
+   r.box=[0,1].map(()=>({blocks:0,steals:0,plays:0}))
+ }
  r.phase='live';r.notice='';r.continuing=false;
  r.players.forEach(s=>s.ready=false);
  roster(r);
@@ -71,6 +90,12 @@ function ready(r,p,m){
 }
 function finish(r){
  const [a,b]=r.players,winner=r.players[r.owner];
+ // Only completed matches count. A disconnect cannot bank partial stats.
+ winner.wins++;
+ for(const [i,p] of [a,b].entries()){
+   p.total+=r.score[i];
+   for(const key of ['blocks','steals','plays'])p[key]+=r.box[i][key]
+ }
  const summary=a.name+'  '+r.score.join(' : ')+'  '+b.name+'　·　'+winner.name+' 留场';
  const [loser]=r.players.splice(1-r.owner,1);
  r.players.push(loser);
@@ -112,7 +137,7 @@ function enter(ws,m){
    }else if(m.type!=='join'||!r)return error('房间不存在，请核对房间码');
    if(r.players.some(s=>s.name.toLowerCase()===name.toLowerCase()))return error('房内已有同名玩家，请返回菜单修改用户名。');
    const avatar=Number.isInteger(m.avatar)&&m.avatar>=0&&m.avatar<6?m.avatar:0;
-   p={id:++r.serial,name,avatar,ready:false,mic:false,token:require('node:crypto').randomUUID()};
+   p={id:++r.serial,name,avatar,ready:false,mic:false,wins:0,total:0,blocks:0,steals:0,plays:0,token:require('node:crypto').randomUUID()};
    r.players.push(p);
  }
  ws.room=r;ws.seat=p;p.ws=ws;
@@ -159,6 +184,11 @@ wss.on('connection',(ws,req)=>{
    }
    if(r.phase!=='live')return;
    if(m.type==='next'&&i===r.owner&&[0,2,3].includes(m.points)){
+     const result=r.states[i]?.[19];
+     if(m.points){
+       if(r.action.highlight)r.box[i].plays++
+     }else if(result===5)r.box[1-i].blocks++;
+     else if(result===6||result===7)r.box[1-i].steals++;
      r.score[i]+=m.points;
      if(r.score[i]>=11)finish(r);
      else{r.owner=1-i;round(r)}
@@ -168,6 +198,19 @@ wss.on('connection',(ws,req)=>{
      // Optional spectator cues. Keep the 31-field player snapshot compatible.
      const motion=r.motion[i]=Array.isArray(m.motion)&&m.motion.length===5&&
        m.motion.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)?m.motion:null;
+     // Observe actions only until release. A step-back must lead into the
+     // shot, a fake must lead into a drive. No points for spamming inputs.
+     if(i===r.owner&&!r.action.released){
+       const a=r.action,d=m.data;
+       if(motion?.[1]>0)a.fake=d[7];
+       if(motion?.[2]>0)a.back=d[7];
+       if(d[10]>0&&a.fake>=d[7]&&a.fake-d[7]<1.1)a.cut=d[7];
+       if(d[13]){
+         a.released=true;
+         a.highlight=motion?.[0]===4||(a.back>=d[7]&&a.back-d[7]<1.5)||
+           (a.cut>=d[7]&&a.cut-d[7]<2)
+       }
+     }
      const stamp=Number.isSafeInteger(m.stamp)&&m.stamp>=0?m.stamp:undefined;
      const state=JSON.stringify({type:'state',seat:i,data:m.data,motion,stamp});
      for(const peer of r.players){

@@ -73,5 +73,54 @@ const ready=p=>p.emitGame('ready',{phase:'room',on:true});
  alone.terminate();await sleep(800);
  assert((await recover(alone)).errorMsg);
  console.log('Last seat expires, empty room reclaimed OK');
+ // Isolated two-player rooms keep standings tests independent of the queue.
+ // Match 2 ties the win count. Score, defensive stops, highlights, then
+ // incumbency must break ties in that order.
+ async function series(reason){
+   const a=await connect({type:'create',name:'Blue',court:'baita'});
+   const b=await connect({type:'join',name:'Gold',code:a.ticketMsg.code});
+   let lastSpot;
+   assert.equal(a.rosterMsg.champion,null);
+   async function play(winner,loserPoints,stop,style){
+     const [first,second]=ids(a).map(id=>id===a.rosterMsg.self?a:b);
+     ready(first);ready(second);
+     const initial=first.turn;
+     await until(()=>first.turn===initial+1&&second.turn===initial+1,'start match');
+     const spot=first.rosterMsg.spot;
+     assert(spot>=0&&spot<=3&&spot!==lastSpot);lastSpot=spot;
+     let baskets=0;
+     for(let k=0;baskets<4;k++){
+       const p=k%2?second:first,turn=p.turn;
+       const pts=p===winner?3:loserPoints.shift()||0;
+       if(!pts&&stop){
+         const data=Array(31).fill(0);data[19]=stop;stop=0;
+         p.emitGame('state',{data})
+       }
+       if(p===winner&&style&&!baskets){
+         const data=Array(31).fill(0);
+         data[7]=8;p.emitGame('state',{data,motion:[0,.37,.31,0,0]});
+         data[7]=7.6;data[10]=.31;p.emitGame('state',{data});
+         data[7]=7.1;data[13]=1;p.emitGame('state',{data,motion:[4,0,0,2,0]})
+       }
+       if(p===winner)baskets++;
+       p.emitGame('next',{points:pts});p.emitGame('next',{points:pts});
+       await until(()=>a.turn===turn+1&&b.turn===turn+1,'settled once');
+       assert.equal(a.rosterMsg.spot,spot)
+     }
+   }
+   await play(a,[3,3,3],0,reason==='defense');
+   assert.equal(a.rosterMsg.champion,1);
+   await play(b,reason==='points'?[3,3]:[3,3,3],reason==='defense'?6:0,reason==='style');
+   assert.equal(a.rosterMsg.champion,reason==='tie'?1:2);
+   const stats=a.rosterMsg.members.find(p=>p.id===2);
+   assert.equal(stats.wins,1);assert.equal(stats.total,21);
+   assert.equal(stats.steals,Number(reason==='defense'));assert.equal(stats.plays,Number(reason==='style'));
+   assert.deepEqual(a.rosterMsg.ranking,b.rosterMsg.ranking);
+   b.emitGame('leave');await until(()=>ids(a).length===1,'leave');
+   assert.equal(a.rosterMsg.champion,1);
+   a.emitGame('leave')
+ }
+ for(const reason of ['points','defense','style','tie'])await series(reason);
+ console.log('Site rotation, deduplication, all standings tie breaks and crown transfer OK');
  }finally{for(const p of sockets)p.terminate();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

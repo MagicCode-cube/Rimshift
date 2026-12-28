@@ -131,7 +131,9 @@ window.createInk=function(canvas){
    const bx=Math.min(1310,Math.max(290,x)),by=Math.min(680,Math.max(265,y));
    swipeArc(bx,by,u,R,-2.87+4.1*t,3.54,44,ice);
    swipeArc(bx,by,u,R*1.22,.13+3.46*t,2.4,17,ice);
-   if(amount&&event==='snatch'){c.globalAlpha*=amount*.66;sweep(1,u,ice);sweep(-1,u,ice)}
+   // A reduced spectator burst is anchored to the steal, not the screen.
+   // Drawing edge wipes inside that transform leaves a hard rectangle.
+   if(amount&&event==='snatch'&&scale===1){c.globalAlpha*=amount*.66;sweep(1,u,ice);sweep(-1,u,ice)}
  }else if(event==='break'){
    c.save();c.translate(x,y+76);c.scale(1,.36);
    swipeArc(0,0,u,154+u*195,-.48+u*2,4.96,32,fire);

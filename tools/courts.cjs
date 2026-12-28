@@ -45,7 +45,12 @@ const roomMap=process.argv[2]==='baita'?'baita':'vale';
    await p.keyboard.press('p');await p.click('#back');
    await p.click('#practice');await p.keyboard.press('p');await select(p,'#swapCourt','baita');await p.click('#back');
    await p.reload();await p.waitForFunction(()=>window.ready);await check(p,'baita');
-   await p.click('#practice');await p.keyboard.press('p');await select(p,'#swapCourt','bay');await p.click('#back');
+   await p.click('#play');const solo=await run(p,'coast.spot');assert(solo>=0&&solo<4);
+   await p.keyboard.press('p');await p.click('#back');
+   await p.click('#practice');const drill=await run(p,'coast.spot');assert(drill>=0&&drill<4&&drill!==solo);
+   await p.keyboard.press('p');await select(p,'#swapCourt','bay');await select(p,'#swapCourt','baita');
+   assert.equal(await run(p,'coast.spot'),drill);
+   await select(p,'#swapCourt','bay');await p.click('#back');
    await p.setViewportSize({width:980,height:600});
    for(let i=0;i<3;i++){await select(p,'#chooseMap','vale');await select(p,'#chooseMap','bay')}
    await p.close();console.log('File, reload, escape, repeated swaps and live match state OK');

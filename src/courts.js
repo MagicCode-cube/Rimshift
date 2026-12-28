@@ -17,13 +17,26 @@ window.createCourts=function(scene,onChange){
    baita:{name:'白塔中学',time:'04   /   16:40',build:buildBaita}
  };
  const key='rimshift.court';
- let saved='bay',id,active,loading=false;
+ let saved='bay',id,active,loading=false,localSpot=-1,lastSpot=-1;
  const valid=id=>Object.hasOwn(entries,id)?id:'bay';
  try{saved=valid(localStorage.getItem(key))}catch{}
  const buttons=[...dialog.querySelectorAll('[data-court]')];
- function use(value){
+ function drawSpot(){
+   lastSpot=lastSpot<0?Math.floor(Math.random()*4):(lastSpot+1+Math.floor(Math.random()*3))%4;
+   return lastSpot
+ }
+ function setSpot(index){
+   if(id!=='baita'||!Number.isInteger(index)||index< -1||index>3||active.spot===index)return;
+   active.setSpot(index);
+   onChange(id,index>=2?-1:1)
+ }
+ function beginMatch(){
+   localSpot=id==='baita'?drawSpot():-1;
+   setSpot(localSpot)
+ }
+ function use(value,index=-1){
    const next=valid(value);
-   if(next===id)return;
+   if(next===id){setSpot(index);return}
    const entry=entries[next];
    if(!entry.root){
      const root=new T.Group();root.name='Court / '+next;
@@ -38,23 +51,28 @@ window.createCourts=function(scene,onChange){
    $('#courtTime').textContent=entry.time;
    $('#lobbyCourt').textContent=entry.name+'　⇄';
    for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.court===id));
-   onChange(id)
+   if(id==='baita')active.setSpot(index);
+   onChange(id,active.spot>=2?-1:1)
  }
  for(const s of ['#chooseMap','#swapCourt','#lobbyCourt'])$(s).onclick=()=>{
+   dialog.dataset.inMatch=String(s==='#swapCourt');
    dialog.showModal();dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true})
  };
  $('#mapCancel').onclick=()=>dialog.close();
  for(const button of buttons)button.onclick=async()=>{
    if(dialog.hasAttribute('aria-busy'))return;
    dialog.setAttribute('aria-busy','true');
-   use(button.dataset.court);saved=id;
+   const campusInPlay=button.dataset.court==='baita'&&dialog.dataset.inMatch==='true';
+   if(campusInPlay&&localSpot<0)localSpot=drawSpot();
+   use(button.dataset.court,campusInPlay?localSpot:-1);saved=id;
    try{localStorage.setItem(key,id)}catch{}
    await active.ready;
    dialog.removeAttribute('aria-busy');
    dialog.close()
  };
  use(saved);
- return {get id(){return id},get ready(){return active.ready},get loading(){return loading},get sky(){return active.sky},
+ return {beginMatch,setSpot,get spot(){return active.spot??-1},
+   get id(){return id},get ready(){return active.ready},get loading(){return loading},get sky(){return active.sky},
    update(t,quality,camera,renderer){
      if(loading)return;
      if(renderer&&active.prime)active.prime(scene,renderer,quality);

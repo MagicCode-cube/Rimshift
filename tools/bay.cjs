@@ -72,6 +72,12 @@ process.chdir(path.join(__dirname,'..'));
        fs.writeFileSync('art/'+(court==='baita'?'baita':court==='vale'?'clover-vale':'sunset-bay')+'.jpg',Buffer.from(card,'base64'));
      }
    }
+   if(court==='baita'){
+     for(let i=0;i<4;i++){
+       await shot('spot-'+i,`coast.setSpot(${i});camera.fov=65;camera.updateProjectionMatrix();camera.position.set(-2.2,1.72,8);camera.lookAt(0,2.4,0);coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
+       assert.equal(await run('coast.spot'),i)
+     }
+   }
    assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

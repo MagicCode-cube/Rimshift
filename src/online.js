@@ -81,6 +81,32 @@ function createOnline(onMessage,onExit,courts,settings){
    try{localStorage.setItem('rimshift.player',JSON.stringify(profile))}catch{}
    displayProfile();$('#profile').close();
  };
+ function drawRanks(members){
+   const byId=new Map(members.map(p=>[p.id,p]));
+   const leader=byId.get(room.champion);
+   const hero=$('.rankHero');
+   hero.classList.toggle('hasKing',!!leader);
+   $('#leaderName').textContent=leader?leader.name:'首胜加冕';
+   $('#leaderWins').textContent=leader?leader.wins+' 胜':'';
+   $('#rankLabel').textContent=leader?'本房冠军':'王冠虚位以待';
+   $('#leaderIcon').replaceChildren(...(leader?[icon(leader.avatar)]:[]));
+   const rowFor=(id,index)=>{
+     const p=byId.get(id),row=document.createElement('div');
+     row.className='rankGrid rankPlayer'+(leader===p?' champion':'');
+     row.dataset.player=id;
+     const stat=n=>{
+       const cell=document.createElement('span');
+       cell.textContent=n;row.append(cell);return cell
+     };
+     stat(String(index+1).padStart(2,'0'));
+     const nick=stat(''),name=document.createElement('b');
+     name.textContent=p.name;name.title=p.name;
+     nick.append(icon(p.avatar),name);
+     stat(p.wins);stat(p.total);stat(p.blocks);stat(p.steals);stat(p.plays);
+     return row
+   };
+   $('#rankRows').replaceChildren(...(room.ranking||room.ids).map(rowFor))
+ }
  function drawRoom(){
    const {ids,self,code,mics,members,phase,names}=room;
    const seat=ids.indexOf(self),me=members[seat],playing=seat<2;
@@ -91,6 +117,10 @@ function createOnline(onMessage,onExit,courts,settings){
    $('#roomInfo').hidden=$('#roster').hidden=false;
    $('#roster').textContent=line+'　｜　场上 '+ids.slice(0,2).map(badge).join(' vs ')+
      (ids.length>2?'　｜　候场 '+ids.slice(2).map(badge).join(' → '):'');
+   if(room.champion){
+     const wins=new Map(members.map(p=>[p.id,p.wins]));
+     $('#roster').textContent+='　｜　大比分　'+room.ranking.map(id=>names[id]+' '+wins.get(id)+'胜').join(' · ')
+   }
    $('#watchQueue').textContent=playing?'':'候场第 '+(seat-1)+' 位　·　下一位 '+names[ids[2]];
    if(phase==='paused'&&playing){
      $('#resume').disabled=false;
@@ -98,10 +128,12 @@ function createOnline(onMessage,onExit,courts,settings){
      $('#roster').textContent+='　｜　等待 '+members.slice(0,2).filter(p=>!p.ready).map(p=>p.name).join('、')+' 确认继续';
    }
    if(phase!=='room')return;
+   drawRanks(members);
    $('#invite').textContent=code;$('#count').textContent=members.filter(p=>p.online).length+' / '+members.length+' 人在线';
    $('#summary').textContent=room.notice+(room.continuing?'　比分 '+room.score.join(' : '):'');
    $('#members').replaceChildren(...members.map((p,i)=>{
      const row=document.createElement('div');
+     if(p.id===room.champion)row.className='champion';
      const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;row.append(el);return el};
      add('small',i<2?(i===room.owner?'先攻':'防守'):'候场 '+(i-1));
      row.append(icon(p.avatar));add('strong',p.name+(p.id===self?'（你）':'')+(p.mic?' ♪':''));
@@ -210,9 +242,11 @@ function createOnline(onMessage,onExit,courts,settings){
        case 'roster':{
          const previous=room?.phase;
          if(!room){courts.join(m.court);voice.start();send('ping')}
+         if(m.court==='baita'&&Number.isInteger(m.spot))courts.setSpot(m.spot);
          deadline=0;lobby.hidden=true;turn=m.turn;
          room={...m,ids:m.members.map(p=>p.id),names:Object.fromEntries(m.members.map(p=>[p.id,p.name])),
            mics:m.members.filter(p=>p.mic).map(p=>p.id)};
+         onMessage({type:'standings'});
          if(previous!==m.phase){
            $('#confirmLeave').close();
            club.hidden=m.phase!=='room';
