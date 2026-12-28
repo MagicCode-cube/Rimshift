@@ -10,9 +10,28 @@ const errors=[];
    const p=await browser.newPage({viewport:{width:800,height:540}});
    p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
    await p.route('**/game.js',route=>route.fulfill({contentType:'text/javascript',body:require('node:fs').readFileSync(require.resolve('../src/game.js'),'utf8').replace('warm().then(', 'window.qa=s=>eval(s);warm().then(')}));
+   if(process.env.NET_JITTER){
+     // Simulate variable uplink delay while preserving TCP ordering. No
+     // interception of voice, connection setup or the room protocol.
+     await p.addInitScript(()=>{
+       const send=WebSocket.prototype.send;
+       let prev=0,k=0;window.stateStats={count:0,size:0};
+       WebSocket.prototype.send=function(data){
+         if(typeof data!=='string')return send.call(this,data);
+         const m=JSON.parse(data);
+         if(m.type!=='state')return send.call(this,data);
+         stateStats.count++;stateStats.size+=data.length;
+         const now=performance.now();
+         const delivery=prev=Math.max(prev,now+23+((k++*17)%19)+(k%13===0?35:0));
+         setTimeout(()=>{if(this.readyState===1)send.call(this,data)},delivery-now)
+       }
+     })
+   }
    await p.goto('http://127.0.0.1:'+server.address().port);
    await p.waitForFunction(()=>window.ready);
-   await ui.profile(p,'球员'+index);await p.click('#online');
+   await ui.profile(p,'球员'+index);
+   if(index){await p.click('#editProfile');await p.click('#avatars label:nth-of-type(5)');await p.click('#saveProfile')}
+   await p.click('#online');
    return p;
  }));
  const [a,b]=pages,run=(p,s)=>p.evaluate(s=>window.qa(s),s);
@@ -20,7 +39,20 @@ const errors=[];
  await a.click('#create');await a.waitForSelector('#invite:visible');
  await b.fill('#code',await a.textContent('#invite'));await b.click('#join');await b.waitForSelector('#club:visible');await ui.start(a,b);
  await Promise.all([wait(a,"screen==='game'&&attack"),wait(b,"screen==='game'&&!attack")]);
- console.log('joined');
+ assert.equal(await run(a,'rival.skin'),4);
+ assert.equal(await run(b,'rival.skin'),2);
+ await wait(a,"!!document.querySelector('#roomInfo').dataset.ping");
+ console.log('joined, remote skins and ping verified');
+ await a.evaluate(()=>{
+   const samples=window.linkFrames=[];let last;
+   function sample(now){
+     const live=window.qa("screen==='game'&&net.active");
+     if(live&&last&&now>last)samples.push(now-last);
+     last=live?now:null;
+     if(live||window.qa('net.active'))requestAnimationFrame(sample)
+   }
+   requestAnimationFrame(sample)
+ });
  await b.keyboard.down('KeyD');await wait(a,'ai.x<-.4');await b.keyboard.up('KeyD');
  await run(a,"primary();charge=.68;lift()");
  await wait(b,'air');await wait(b,'score[1]===3');
@@ -62,6 +94,12 @@ const errors=[];
  assert.match(await a.textContent('#summary'),/12 : 0/);
  await ui.start(a,b);
  await wait(a,"screen==='game'&&attack&&score[0]===0");
+ if(process.env.NET_JITTER)console.log('Simulated uplink delay passed',await a.evaluate(()=>[stateStats,Math.round(stateStats.size/stateStats.count)+' B / state']));
+ const perf=await a.evaluate(()=>{
+   const d=linkFrames.sort((a,b)=>a-b),p=x=>+d[Math.floor(x*d.length)].toFixed(2);
+   return {frames:d.length,median:p(.5),p95:p(.95),p99:p(.99),over33ms:d.filter(t=>t>33.34).length}
+ });
+ console.log('Online RAF intervals (ms)',perf);
  console.log('victory and replay');
  await run(a,"panel('pause')");await a.click('#back');
  await a.click('#stay');assert(await a.isVisible('#overlay'));

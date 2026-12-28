@@ -6,7 +6,7 @@ process.chdir(path.join(__dirname,'..'));
  try{
  const page=await b.newPage({viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
- await page.route('**/game.js',route=>route.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/game.js','utf8').replace('requestAnimationFrame(frame);\n});\n})();',`window.qa={run(s){return eval(s)},advance(s){while(s>.000001){let n=Math.min(s,.016);t+=n;update(n/2);update(n/2);renderPlayers(n);trail?.update({dt:n,t,me,ai,ball:ball.position,air,attack,training,dash,aiDash,speed:vel.length(),goal});ink.draw(n,projected.copy(hoop).project(camera),vel.length());s-=n}frame(last)}};frame(0);});})();`).replace('window.ready=true;requestAnimationFrame(frame)','window.ready=true')}));
+ await page.route('**/game.js',route=>route.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/game.js','utf8').replaceAll('\r','').replace('requestAnimationFrame(frame);\n});\n})();',`window.qa={run(s){return eval(s)},advance(s){while(s>.000001){let n=Math.min(s,.016);t+=n;update(n/2);update(n/2);renderPlayers(n);trail?.update({dt:n,t,me,ai,ball:ball.position,air,attack,training,dash,aiDash,speed:vel.length(),goal});ink.draw(n,projected.copy(hoop).project(camera),vel.length());s-=n}frame(last)}};frame(0);});})();`).replaceAll('requestAnimationFrame(frame)','void 0')}));
  await page.goto(url.pathToFileURL(path.resolve('index.html')).href);
  await require('./room-ui.cjs').profile(page,'离线球员');
  const qa=s=>page.evaluate(s=>window.qa.run(s),s);

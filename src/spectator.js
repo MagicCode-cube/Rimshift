@@ -1,12 +1,12 @@
 // Render both seats on the same delayed timeline. Never interpolate outcomes,
 // possession, the start of a jump or the transition to a ball in flight.
-function watchTrack(initial,motion,now){
+function watchTrack(initial,motion,now,preroll=85){
  const queue=[],continuous=[0,1,2,3,7,9,12,26,28,29],timers=[4,5,10,25,27];
  function push(data,cues,time){
    if(queue.length>=24)queue.shift();
    queue.push({data,cues:cues||[0,0,0,0,0],time});
  }
- push(initial,motion,now-85);
+ push(initial,motion,now-preroll);
  function sample(time){
    while(queue.length>1&&queue[1].time<=time)queue.shift();
    const [a,b]=queue;
@@ -16,7 +16,7 @@ function watchTrack(initial,motion,now){
    for(const k of continuous)blend(k);
    for(const k of timers)if(n[k]<=d[k])blend(k);
    if(d[8]>=0&&n[8]>=0)blend(8);
-   if(d[13]&&n[13])for(let k=14;k<=18;k++)blend(k);
+   if(d[13]&&n[13]&&a.cues[4]===b.cues[4])for(let k=14;k<=18;k++)blend(k);
    const delta=n[30]-d[30];
    d[30]+=Math.atan2(Math.sin(delta),Math.cos(delta))*u;
    let beat=n[11]-d[11];
@@ -51,7 +51,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
  function enter(m,room){
    if(!active){reset();auto=true;cut=true}
    if(!actors[1]){
-     actors.push(createRival(true));scene.add(actors[1].root)
+     actors.push(createAthlete(true));scene.add(actors[1].root)
    }
    active=true;paused=m.paused;owner=m.owner;score=m.score;ids=room.ids.slice(0,2).map(id=>room.names[id]);
    hud.classList.add('watching');$('#watchHud').hidden=false;
@@ -67,6 +67,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
        data[1]=attack?7.11:4.7;data[7]=12;data[8]=-1;
        data[11]=.5;data[12]=1;data[30]=attack?0:pi;
      }
+     actors[i].setSkin(room.members[i]?.avatar);
      actors[i].root.visible=true;tags[i].textContent=ids[i]+(attack?'　攻':'　防');
      return watchTrack(data,m.motion?.[i],now)
    });
@@ -127,10 +128,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    const data=shown[i].data,[x,z,vx,vz,block,guard,,,shot,gather,dash,beat,side,air,,,,age,follow]=data;
    rings[i].visible=true;rings[i].position.set(x,.014,z);
    root.position.set(x,0,z);root.rotation.y=data[30]+pi;
-   const progress=clamp(shot/([0,.425,.47,.48,.59][style]||1)),glide=style===4;
-   let jump=.38*Math.sin(pi*block/.72);
-   if(attack)jump=style?(glide?.69:style===3?.32:.51)*ease(progress/(glide?.68:.88))*(1-ease(age/(glide?.53:.4))):
-     .31*ease((shot-.29)/.37)*(1-ease((shot-.79)/.37+age*2.7));
+   const jump=attack?remoteElevation(data,style):.38*Math.sin(pi*block/.72);
    const speed=h[19]||air?0:clamp(Math.hypot(vx,vz)/5);
    runs[i]+=(speed-runs[i])*(1-Math.exp(-18*dt));
    const ended=h[19]?clamp((h[19]===5?1.13:1.04)-h[21]):0,stolen=h[19]===6||h[19]===7;
@@ -139,7 +137,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
      const hit=stolen?point.set(-.2,1.02,.5):root.worldToLocal(point.set(h[22],h[23],h[24]));
      swipe={hit,side:hit.x<0?-1:1,weight:stolen?ease(ended/.14):ease(h[17]/.095)*(1-ease((ended-.19)/.23)),down:stolen?0:ease(ended/.215)}
    }
-   const local=pose({t:clock,dt,defend:!attack,speed:runs[i],side:(vx*Math.cos(data[30])-vz*Math.sin(data[30]))/4,
+   const local=pose({t:clock,dt,flightAge:air?age:-1,finish:style,fake:attack?shown[i].cues[1]:0,defend:!attack,speed:runs[i],side:(vx*Math.cos(data[30])-vz*Math.sin(data[30]))/4,
      jump,swipe,parry:clamp((guard-.38)*5),raised:data[26],
      steal:ease((.58-data[25])/.1)*ease((data[25]-.18)/.17),
      dribble:1-(2*beat-1)**2,hand:-side,gather:gather*(1-ease((age-.12)/.46)),release:Math.sin(pi*follow),

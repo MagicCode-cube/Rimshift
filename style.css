@@ -112,7 +112,8 @@ kbd{display:inline-block;transform:skew(-9deg);font:bold .93rem Arial,"Microsoft
 #drive i{display:block;width:3.26rem;height:.81rem;background:#162639;box-shadow:0 1px 5px #04071566}
 #keys{background:#0b1021b8;transform:skew(-6deg);font-size:.88rem;padding:.45rem 1rem}
 #keys b{color:var(--lime);margin-right:.24rem}
-#pauseHint{position:absolute;right:3.4%;top:5%;font-size:.8rem}
+#pauseHint{position:absolute;right:3.4%;top:4.4%;font-size:.8rem;pointer-events:auto;color:#fff;background:#0b152d70;padding:.45rem .8rem;height:auto;width:auto;margin:0;transform:skewX(-9deg);text-shadow:inherit}
+#pauseHint:hover,#pauseHint:focus-visible{background:var(--lime);color:#071524;text-shadow:none}
 #prefs{background:#050a1ad6;backdrop-filter:blur(9px);display:grid;place-items:center}
 #prefs .card{padding:1.75rem 2.8rem;width:min(43rem,96vw)}
 #prefs h2{font-size:2rem;margin:.5rem 0 1.15rem}
@@ -271,3 +272,62 @@ dialog::backdrop,#club{background:#050a1ac9;backdrop-filter:blur(8px)}
  #profileTitle{font-size:1.9rem;margin:.1rem 0 1rem}
  #shuffleName{padding:0 .6rem}
 }
+
+/* Player pass and opponent selection */
+nav{position:relative}
+#chooseOpponent{position:absolute;left:100%;top:0;width:11.2rem;height:3.95rem;padding:0 1.18rem;gap:.66rem;background:#0d192dee}
+#chooseOpponent:is(:focus-visible,:hover){transform:translateX(.16rem);background:var(--cream)}
+#chooseOpponent span{margin:0}
+#chooseOpponent i{font:bold 1.28rem Arial;color:var(--lime);margin-left:auto}
+#chooseOpponent:is(:focus-visible,:hover) i{color:inherit}
+#chooseOpponent .opCaption{font:800 .78rem "Microsoft YaHei";white-space:nowrap;line-height:1.55}
+.opCaption b{display:block;font:italic 1000 1.14rem Arial}
+#chooseOpponent .portrait,.cpuEmblem,#chooseOpponent .kaiLogo{width:2.55rem;height:2.55rem}
+.kaiLogo{display:grid;place-items:center;background:repeating-linear-gradient(120deg,#6253c1 0 .45rem,#4c409e .45rem .72rem);color:var(--lime);letter-spacing:-.05em;font:italic 1000 1.4rem Arial!important;text-shadow:.12rem .12rem #14172e}
+.selectCaption{display:flex;align-items:center;justify-content:space-between;font-size:.95rem;margin-top:.85rem}
+#avatars{margin:.65rem 0 0}
+#showKit,#swapOpponent{color:var(--lime);font-weight:900;background:#101829;padding:.32rem .75rem;transform:skewX(-9deg)}
+#showKit:is(:focus-visible,:hover),#swapOpponent:is(:focus-visible,:hover){color:var(--ink);background:var(--lime)}
+#locker{--swatch:var(--lime);border:0;padding:0;color:var(--cream);background:#10182e;max-height:96vh;overflow:auto;width:min(61rem,94vw);clip-path:polygon(0 0,97% 0,100% 5%,100% 100%,3% 100%,0 95%)}
+#locker[open]{display:grid;grid-template-columns:46% 54%}
+#locker::backdrop{background:#050a1ad9;backdrop-filter:blur(7px)}
+.studio{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse 29% 3.2% at 50% 87.6%,#0009,transparent) 0 0/100% 100%,linear-gradient(112deg,transparent 45%,#fff3 45% 48%,transparent 48% 53%,#fff2 53% 67%,transparent 67%),linear-gradient(8deg,#101730 14%,#181b3211 64%),var(--swatch);color:#0e1530}
+.studio:before{content:"";position:absolute;inset:0;background:radial-gradient(#1a233854 1px,transparent 1.1px) 0 0/5px 5px;mask-image:linear-gradient(42deg,#000,transparent 66%)}
+.studioMark{position:absolute;left:5%;top:4%;font:italic 900 .85rem Arial;letter-spacing:.04em}
+.studioType{position:absolute;top:7%;left:0;right:4%;text-align:center;transform:skew(-11deg);font:21rem/1 Impact,"Arial Black";letter-spacing:-.06em;opacity:.24}
+#turntable{cursor:grab;touch-action:none;top:3%;height:90%}
+#turntable:active{cursor:grabbing}
+.spinBar{display:flex;align-items:center;justify-content:center;position:absolute;bottom:2.2%;left:0;right:0}
+.spinBar button{background:#0e172ce8;color:var(--cream);font:bold .92rem Arial;transform:skewX(-12deg);height:2.3rem;padding:0 1rem}
+.spinBar button:nth-child(odd){font-size:1.75rem;color:var(--swatch)}
+.spinBar button:is(:hover,:focus-visible){color:#111831;background:var(--swatch)}
+.selection{padding:2.1rem 2.45rem 1.65rem;min-width:0;background:linear-gradient(136deg,#283654,#0c1226 82%)}
+.selection .eyebrow{font-size:.77rem;color:var(--swatch)}
+.selection h2{font-size:2rem;margin:.5rem 0 1.1rem}
+#lineup{display:grid;gap:.29rem}
+#lineup button{display:grid;grid-template-columns:3.2rem 1fr 1.28fr 2rem;align-items:center;gap:.85rem;text-align:left;background:#0a1326a8;color:#fff4ec;clip-path:polygon(.45rem 0,100% 0,calc(100% - .45rem) 100%,0 100%);padding:0 1.14rem 0 0}
+#lineup button strong{font:italic 1000 1.26rem Arial}
+#lineup button span{font-size:.88rem;font-weight:bold}
+#lineup .kaiLogo{height:3.2rem}
+#lineup button i{font:italic 900 1.25rem Arial;opacity:.7}
+#lineup button:is(:focus-visible,:hover){transform:translateX(.25rem);background:#344768}
+#lineup button[aria-pressed=true]{color:var(--ink);background:var(--swatch)}
+.selection .note{margin-top:1rem}
+.selection .actions{margin-top:1rem}
+.selection .actions button{min-width:6rem}
+#applyKit{flex:1}
+@media(max-width:660px){
+ #locker[open]{grid-template-columns:1fr}
+ .studio{height:31vh}
+ .studioType{font-size:24vh}
+ .selection{padding:1.3rem}
+ #lineup{grid-template-columns:1fr 1fr}
+ #lineup button{grid-template-columns:3rem 1fr 2rem;gap:.45rem}
+ #lineup button span:nth-child(3){display:none}
+ .spinBar{justify-content:flex-end;right:3%}
+ #chooseOpponent{width:9.6rem;gap:.42rem}
+ #chooseOpponent i{display:none}
+}
+@media(max-width:370px){nav{width:17rem}nav button{padding:0 1.1rem}}
+
+#roomInfo[data-ping]::after{content:'　' attr(data-ping);color:#89f4ef;font-variant-numeric:tabular-nums}

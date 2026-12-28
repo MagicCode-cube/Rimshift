@@ -13,7 +13,7 @@
 <nav><button id="play" class="main"><strong>开始对决</strong><small>PLAY 1V1</small><span>➜</span></button>
 <button id="online"><strong>联机对决</strong><small>ONLINE 1V1</small><span>↗</span></button>
 <button id="practice"><strong>自由练习</strong><small>SHOOTAROUND</small><span>↗</span></button>
-<button id="help"><strong>玩法说明</strong><small>HOW TO PLAY</small><span>↗</span></button></nav>
+<button id="help"><strong>玩法说明</strong><small>HOW TO PLAY</small><span>↗</span></button><button id="chooseOpponent" aria-label="选择人机对手"><span class="cpuEmblem">07</span><span class="opCaption">选择对手<b id="opName">KAI</b></span><i>⇄</i></button></nav>
 </section>
 <footer><button id="editProfile"></button><div class="options"><button class="comfort">视角设置</button><button class="audio">声音　开</button><button class="quality">画质　高</button><button id="full">全屏　⛶</button></div></footer></div>
 <dialog id="profile" class="card" aria-labelledby="profileTitle">
@@ -32,11 +32,26 @@
     <button type="button" id="shuffleName" title="自动取名"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c6 0 7 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 4.5-3M14 9c1.8-2.4 3-3 5-3h2m-3-3 3 3-3 3"/></svg>换个名字</button>
   </div>
   <div class="note" id="nameHint" aria-live="polite">1–12 个字，可用中英文、数字、下划线和短横线</div>
-  <fieldset id="avatars"><legend>选择头像</legend></fieldset>
+  <div class="selectCaption"><b>球员外观</b><button type="button" id="showKit">3D 试穿　↗</button></div>
+  <fieldset id="avatars" aria-label="选择球员外观"></fieldset>
   <div class="actions"><button class="main" id="saveProfile">进入球场　↗</button><button type="button" id="cancelProfile">取消</button></div>
 </div>
 </form></dialog>
 
+<dialog id="locker" aria-labelledby="lockerTitle">
+ <div class="studio"><div class="studioType" aria-hidden="true"></div>
+  <canvas id="turntable" aria-label="球员全身模型，拖动旋转"></canvas>
+  <div class="studioMark">SUNSET <b>CLUB</b>　/　02</div>
+  <div class="spinBar"><button id="spinLeft" aria-label="左转">‹</button><button id="recenter">拖动旋转</button><button id="spinRight" aria-label="右转">›</button></div>
+ </div>
+ <section class="selection">
+  <div class="eyebrow"><i></i> SUNSET BAY　/　LINEUP</div>
+  <h2 id="lockerTitle">选择对手</h2>
+  <div id="lineup" aria-label="球员名单"></div>
+  <div class="note" id="kitNote">更换外观不会改变对手的能力和难度。</div>
+  <div class="actions"><button id="applyKit" class="main">确认选择　↗</button><button id="cancelKit">取消</button></div>
+ </section>
+</dialog>
 <div class="screen" id="club" hidden>
 <section class="card">
 <div class="eyebrow"><i></i> SUNSET CLUB　 /　 车轮战</div>
@@ -80,7 +95,7 @@
 <div id="watchHud" hidden><b>自由观战</b><span id="watchQueue"></span>
 <div>F 跟拍 / 自由　WASD 移动　鼠标转向　Q / E 降升　Shift 加速　R 复位</div></div>
 <div id="rotation" hidden></div>
-<div id="pauseHint">ESC　暂停</div>
+<button id="pauseHint" type="button" aria-label="暂停游戏">ESC  /  P　暂停</button>
 </div>
 <div id="overlay" class="screen" hidden>
 <section class="card">
@@ -96,7 +111,7 @@
 </div>
 <div id="stats"></div><div id="roster" hidden></div>
 <div class="options" id="voicePanel" hidden><button id="mic"></button><button id="ear"></button></div>
-<div class="options" id="settings"><button class="audio">声音　开</button><button class="quality">画质　高</button><button class="comfort">视角设置</button></div>
+<div class="options" id="settings"><button id="swapOpponent" hidden>更换对手</button><button class="audio">声音　开</button><button class="quality">画质　高</button><button class="comfort">视角设置</button></div>
 <div class="actions"><button id="resume" class="main">继续比赛</button><button id="back">返回主菜单</button></div>
 </section></div>
 <div id="prefs" class="screen" hidden>
@@ -110,7 +125,7 @@
 </section>
 </div>
 <div id="error" hidden>未能启动 3D 球场。请使用开启硬件加速的新版 Edge 或 Chrome 浏览器。</div>
-<script src="vendor/three.min.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/rival.js"></script><script src="src/sound.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/spectator.js"></script><script src="src/game.js"></script>
+<script src="vendor/three.min.js"></script><script src="src/roster.js"></script><script src="src/cloud-bank.js"></script><script src="src/atmosphere.js"></script><script src="src/sideline.js"></script><script src="src/harbour.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/faces.js"></script><script src="src/rival.js"></script><script src="src/athlete.js"></script><script src="src/sound.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/playback.js"></script><script src="src/spectator.js"></script><script src="src/locker.js"></script><script src="src/game.js"></script>
 </body></html>
 
 

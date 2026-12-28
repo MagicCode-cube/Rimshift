@@ -21,6 +21,24 @@ const server=require('../server.cjs'),ui=require('./room-ui.cjs');
      assert(await p.evaluate(()=>!document.pointerLockElement));
      console.log(mode,'returned to main menu');
    }
+   // The double-clicked local build has no server, and some embedded
+   // browsers reject or resolve a pointer lock request after leaving play.
+   await p.goto(require('node:url').pathToFileURL(require.resolve('../index.html')).href);
+   await ui.profile(p,'海湾');
+   await p.evaluate(()=>{document.querySelector('#view').requestPointerLock=()=>Promise.reject(Error('lock denied'))});
+   for(const mode of ['play','practice','play','practice']){
+     await p.click('#'+mode);
+     await p.keyboard.down('Space');await p.keyboard.press('p');await p.keyboard.up('Space');
+     await p.click('#settings .comfort');await p.keyboard.press('Escape');
+     assert(await p.isHidden('#prefs'));await p.click('#resume');
+     await p.waitForTimeout(140);assert(await p.isHidden('#power'));
+     if(mode==='play')await p.evaluate(()=>dispatchEvent(new Event('blur')));
+     else await p.click('#pauseHint');
+     await p.click('#back');
+     assert(await p.isVisible('#menu'));assert(await p.isHidden('#overlay'));
+     assert(await p.evaluate(()=>!document.pointerLockElement));
+   }
+   console.log('Offline restart, interrupted shot, blocked pointer lock, blur and settings passed');
    assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

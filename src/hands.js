@@ -10,9 +10,10 @@ window.createHands = function createHands() {
   const clothMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.89});
   // Profiles in millimetres. A common index buffer keeps finger tips, nail beds,
   // creases and the web of the hand together while the wrist rotates.
+  const swatches=new WeakMap();
   function loft(build,material,morph=false) {
     const make=flat=>{
-      let p=[],c=[],idx=[];
+      let p=[],c=[],idx=[],inks=[],shading=[];
       function tube(rings,fn,N=24,flip=false) {
         const first=p.length/3;
         for(let i=0;i<rings.length;i++) {
@@ -20,7 +21,7 @@ window.createHands = function createHands() {
             const a=j*PI*2/N, [x,y,z,tint=skin,light=1]=fn(rings[i],Math.cos(a),Math.sin(a),i,a);
             p.push(x*.001,y*.001,z*.001);
             const col=new T.Color(tint).multiplyScalar(light);
-            c.push(col.r,col.g,col.b);
+            c.push(col.r,col.g,col.b);if(!flat){inks.push(tint);shading.push(light)}
             if(i) {
               const u=first+(i-1)*N+j,v=first+(i-1)*N+(j+1)%N;
               if(!flip) idx.push(u,u+N,v,v,u+N,v+N);
@@ -34,6 +35,7 @@ window.createHands = function createHands() {
       g.setAttribute('position',new T.Float32BufferAttribute(p,3));
       g.setAttribute('color',new T.Float32BufferAttribute(c,3));
       g.setIndex(idx);
+      if(!flat)swatches.set(g,{inks:Uint32Array.from(inks),shading:Float32Array.from(shading)});
       if(morph) {
         // Weld matching half-rings so the palm and knuckles share normals.
         const map=new Map(),vertex=[];
@@ -58,8 +60,10 @@ window.createHands = function createHands() {
     // Surface coordinates: horizontal offset, arclength along grip, elevation.
     function at(x,d,h,tint,shade=1) {
       if(flat) {
-        const bend=Math.max(0,d-75)*.0037;
-        return [x, h-23-1.6* Math.pow(x/40,2)-bend*bend*150, -d, tint, shade];
+        const knuckle=Math.max(0,d-78),mid=Math.max(0,d-121),tip=Math.max(0,d-148);
+        const curl=(.36+smooth((x+12)/72)*.75);
+        return [x, h-23-1.6*Math.pow(x/40,2)-curl*(knuckle*.052+mid*.166+tip*.186),
+          -d+curl*mid*.035, tint, shade];
       }
       const a=d/137,r=Math.sqrt(Math.max(0,121*121-x*x))+h;
       return [x,r*Math.cos(a)-145,-r*Math.sin(a),tint,shade];
@@ -140,9 +144,11 @@ window.createHands = function createHands() {
         return [u*(w+belly),v*(h+belly*.86),z,typeof tint==='function'?tint(a):c||tint,rim*(1+v*.07+belly*.025)];
       },sides,true);
       // Ulnar/radial bulges and the gradual taper back to the elbow.
-      profile([[-17,1,1],[-13,21,13],[-7,28,18],[0,32,22],[8,33,24],[16,34,25],[40,36,28],
+      profile([[-22,1,1],[-18,19,14],[-10,27,21],[0,32,24],[8,33,24],[16,34,25],[40,36,28],
         [66,38,31],[100,41,34],[140,46,38],[185,51,43],[225,53,47],
-        [250,52,47],[287,47,45],[310,45,43],[344,46,45],[440,56,50]],right?navy:skin);
+        [245,52,47],[263,50,46],[278,48,45],[293,46,44],[309,46,43],[326,47,44],
+        [343,49,46],[359,51,48],[411,55,52],[501,65,57],[586,71,61],[734,76,71]],
+        right?(a=>Math.cos(a*2-.55)>.65?0x263552:navy):skin,40);
       const band=(z,w,h,b,col)=>profile([[z-1,w-2,h-2],[z,w+1,h+1],[z+b*.16,w+2,h+2],
         [z+b*.84,w+b*.065+2,h+b*.089+2],[z+b,w+b*.065+1,h+b*.089+1],[z+b+1,w,h]],col);
       band(12,35,27,39,right?ink:ice);
@@ -157,19 +163,78 @@ window.createHands = function createHands() {
       },120,true);
       if(right) {
         band(56,38,31,9,amber);band(67,39,32,2,ink);
-        profile([[74,40,34],[93,42,36],[129,46,39],[168,50,43],[215,54,48],[256,54,49],
-          [305,47,47],[356,50,48]],a=>Math.cos(a*2-.55)>.65?0x263552:ink,64);
         band(90,41,35,2,0x354968);
+        // Compression-panel bolt, repeated on the inside and outside of the arm.
+        for(const a0 of [.57,3.71]){
+          const marks=[[103,.06,.02],[129,-.03,.185],[155,-.15,.33],[160,.1,.56],[165,.35,.32],[198,.07,.17],[226,-.18,.01]];
+          tube(marks,([z,angle,width],u,v)=>{
+            const a=a0+angle+u*width;
+            const w=z<140?41+(z-100)*.125:z<185?46+(z-140)/9:51+(z-185)/20;
+            const h=z<140?34+(z-100)*.10:z<185?38+(z-140)/9:43+(z-185)*.1;
+            return [Math.cos(a)*(w+1.15+.24*v),Math.sin(a)*(h+1.15+.24*v),z,jade,.96+.04*v];
+          },20,true);
+        }
       } else {
         band(56,38,31,8,navy);band(65,39,32,4,jade);
       }
     },clothMat);
   }
+  // Bind the bottom rings to a second segment. The upper arm ends behind
+  // the lens even on a cross-body swat or a 95° FOV. Only the elbow and
+  // upper rings change; the wrist, embroidery and hand stay in local space.
+  const axisZ=V(0,0,1),section=V(),sectionNormal=V(),hub=V(),upArm=V(),bendQ=new T.Quaternion(),rotateQ=new T.Quaternion();
+  function bindArm(arm,s) {
+    const {position,normal}=arm.geometry.attributes;
+    const pos=position.array.slice(),nor=normal.array.slice();
+    const first=12*40,last=24*40;
+    position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
+    arm.frustumCulled=false;
+    const toShoulder=V();
+    return function bend(raise,swing){
+      toShoulder.set(s*(.261+.031*swing),-.334+.134*raise,.119)
+        .sub(arm.position).applyQuaternion(inv.copy(arm.quaternion).invert());
+      // The short elbow fillet joins the two axes tangentially.
+      upArm.copy(toShoulder);upArm.z-=.302;
+      bendQ.setFromUnitVectors(axisZ,section.copy(upArm).normalize());
+      for(let i=first;i<last;i+=40){
+        const z=pos[i*3+2],a=clamp((z-.245)/.114),b=Math.max(0,z-.359)/.375;
+        const along=.057*a*a+.375*b;
+        hub.set(0,0,.245+.114*a-.057*a*a).addScaledVector(upArm,along/.432);
+        rotateQ.identity().slerp(bendQ,smooth(a));
+        for(let k=i*3;k<(i+40)*3;k+=3){
+          section.set(pos[k],pos[k+1],0).applyQuaternion(rotateQ).add(hub).toArray(position.array,k);
+          sectionNormal.fromArray(nor,k).applyQuaternion(rotateQ).toArray(normal.array,k);
+        }
+      }
+      for(const attr of [position,normal]){
+        attr.clearUpdateRanges();attr.addUpdateRange(first*3,(last-first)*3);attr.needsUpdate=true
+      }
+    }
+  }
+  let activeDye=-1;
+  function setSkin(id) {
+    const player=window.coastRoster?.[id];if(!player||id===activeDye)return;
+    const tone=new T.Color(player.skin),light=0xffead5;
+    const nailBed=tone.clone().lerp(new T.Color(0xffc7ad),.52).getHex();
+    const dyes=new Map([[skin,player.skin],[0xc28268,tone.clone().lerp(new T.Color(0xdf957c),.46).getHex()],
+      [nail,nailBed],[0xf4cbb2,light],[navy,player.sleeve],[ink,player.panel],[jade,player.trim],
+      [ice,player.band],[amber,player.kit],[0x263552,new T.Color(player.sleeve).multiplyScalar(1.48).getHex()],
+      [0x354968,player.trim]]);
+    const color=new T.Color();
+    for(const g of [base.geometry,arms[0].arm.geometry,arms[1].arm.geometry]){
+      const {color:attr}=g.attributes,{inks,shading}=swatches.get(g);
+      for(let i=0;i<inks.length;i++){
+        color.setHex(dyes.get(inks[i])??inks[i]).multiplyScalar(shading[i]).toArray(attr.array,i*3)
+      }
+      attr.needsUpdate=true
+    }
+    activeDye=id
+  }
   const base=loft(handSurface,skinMat,true);
   const arms=[-1,1].map(s=>{
     const hand=s<0?base:base.clone(),arm=sleeve(s>0);
     hand.scale.x=s;root.add(hand,arm);
-    return {hand,arm,s};
+    return {hand,arm,s,bend:bindArm(arm,s)};
   });
   const matrix=new T.Matrix4(),localBall=V(),inv=new T.Quaternion();
   // Use the two mesh shapes directly for the contact test. The centre of the
@@ -183,10 +248,10 @@ window.createHands = function createHands() {
     let lift=0;
     for(let i=0;i<closed.length;i+=3) {
       const x=mix(closed[i],opened[i],k)-bx,z=mix(closed[i+2],opened[i+2],k)-bz;
-      const h2=.1203*.1203-x*x-z*z;
+      const h2=.1211*.1211-x*x-z*z;
       if(h2<=0)continue;
       const y=mix(closed[i+1],opened[i+1],k)-by;
-      if(y*y<h2)lift=Math.max(lift,Math.sqrt(h2)-y);
+      if(y>=0||y*y<h2)lift=Math.max(lift,Math.sqrt(h2)-y);
     }
     if(lift>0)wrist.add(localBall.set(0,lift,0).applyQuaternion(q));
   }
@@ -297,11 +362,13 @@ window.createHands = function createHands() {
       const rest=defend?mix(.75+wave,1,up):.76+wave;
       let open=clamp(Math.max((1-touch)*rest,follow*mix(right?.72:1,rest,fall),drop*2.7*(1-follow)));
       if(snatch)open=s===snatch.side?1-smooth(snatch.pull*1.9):1-smooth((snatch.pull-.21)/.65);
-      if(!defend&&!follow&&open>0||snatch)seatOnBall(wrist,q,s,open);
+      if((!defend&&!follow)||snatch)seatOnBall(wrist,q,s,open);
       if(flying)seatOnBall(wrist,q,s,open,flying);
       rig.hand.position.copy(wrist);rig.hand.quaternion.copy(q);
       rig.hand.morphTargetInfluences[0]=open;
-      const elbow=V(s*(.35+reach*.055+.035*parry),-.4+block*.37+follow*(1-fall)*.19,-.068);
+      const reachUp=Math.max(block,swipe?.weight||0),swing=Math.sin(t*12-.42+s)*speed;
+      const elbow=V(s*(.35+reach*.05+.035*parry+.041*reachUp)+side*.035,
+        -.395+reachUp*.275+follow*(1-fall)*.158+swing*.019,-.06);
       rig.arm.position.copy(wrist);
       const dir=elbow.sub(wrist).normalize();
       const top=V(0,1,0).applyQuaternion(q);
@@ -312,11 +379,19 @@ window.createHands = function createHands() {
         dir.addScaledVector(diff,Math.max(0,.365-dir.dot(diff))*clearance).normalize();
         top.lerp(diff,clearance);
       }
-      const wide=top.cross(dir).normalize();
+      const wide=top.cross(dir);
+      // Stable wrist roll when a palm normal points up the forearm.
+      if(wide.lengthSq()<.0225){
+        const radial=V(1,0,0).applyQuaternion(q);
+        radial.addScaledVector(dir,-radial.dot(dir)).normalize();
+        wide.lerp(radial,1-smooth(wide.length()/.15))
+      }
+      wide.normalize();
       rig.arm.quaternion.setFromRotationMatrix(matrix.makeBasis(wide,dir.clone().cross(wide),dir));
+      rig.bend(reachUp,swing);
     }
     return ball;
   }
-  return {root,pose};
+  return {root,pose,setSkin};
 };
 

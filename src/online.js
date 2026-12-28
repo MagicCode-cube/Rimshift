@@ -1,8 +1,9 @@
 function createOnline(onMessage,onExit){
  const $=s=>document.querySelector(s),lobby=$('#lobby'),status=$('#connection'),club=$('#club');
- const avatars=['落日街头','碧海飞驰','紫夜硬汉','粉色风暴','霓虹闪电','蓝湾队长'];
+ const avatars=coastRoster.slice(0,6).map(player=>player.title);
  const prefixes=['西岸','金州','落日','海湾','长滩','洛城','街角','后场','底角','禁区','弧顶','街区','半场','夜场','篮下','海岸','威尼斯','湾区'];
  const suffixes=['单挑王','狙击手','飞人','闪电','猎手','神射','扣将','热浪','飓风','终结者','黑豹','暴扣王','控卫','跳投怪','浪人','快枪手'];
+ let pingTime=0,rtt=0;
  const nameHelp=$('#nameHint').textContent;
  let namePool=[];
  function shuffle(){
@@ -27,7 +28,7 @@ function createOnline(onMessage,onExit){
    paint($('#portrait'),id);
    $('#previewName').textContent=name||'街球新人';
    $('#previewName').classList.toggle('long',name.length>7);
-   $('#playerNumber').textContent='NO. 0'+(id+1);
+   $('#playerNumber').textContent=coastRoster[id].name+'　/　'+coastRoster[id].number;
    $('#nameHint').textContent=nameHelp;
    $('#username').removeAttribute('aria-invalid');
  }
@@ -133,6 +134,7 @@ function createOnline(onMessage,onExit){
  function close(){
    clearTimeout(retry);clearInterval(heartbeat);deadline=0;
    voice.stop();
+   pingTime=rtt=0;delete $('#roomInfo').dataset.ping;
    if(ticket)send('leave');
    if(started)remember(null);
    room=null;$('#roomInfo').hidden=$('#roster').hidden=club.hidden=true;
@@ -151,7 +153,12 @@ function createOnline(onMessage,onExit){
    status.textContent=message||(local?'联机需要启动房间服务。':'前两位准备后开赛，其余玩家自由观战。全房可按 V 开麦。');
  }
  function send(type,values={}){
-   if(socket?.readyState===1)socket.send(JSON.stringify({type,turn,...values}));
+   if(socket?.readyState!==1)return;
+   // Back pressure applies only to superseded snapshots. Leave, ready,
+   // pause, the first packet of an outcome and keepalives must still go out.
+   if(type==='state'&&socket.bufferedAmount>4096&&(!values.data[19]||socket.bufferedAmount>16384))return;
+   if(type==='ping')pingTime=performance.now();
+   socket.send(JSON.stringify({type,turn,...values}));
  }
  function reconnect(){
    clearInterval(heartbeat);clearTimeout(retry);
@@ -170,11 +177,11 @@ function createOnline(onMessage,onExit){
    const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/match');
    ws.binaryType='arraybuffer';lastSeen=Date.now();
    heartbeat=setInterval(()=>{
-     if(Date.now()-lastSeen>15000||(deadline&&Date.now()>deadline)){
+     if(Date.now()-lastSeen>11000||(deadline&&Date.now()>deadline)){
        socket=null;ws.close();lost();return
      }
      if(room)send('ping');
-   },4000);
+   },3000);
    function lost(){
      clearInterval(heartbeat);
      if(ticket)reconnect();else show('连接中断，请检查房间服务并重新连接。');
@@ -187,7 +194,13 @@ function createOnline(onMessage,onExit){
      if(e.data instanceof ArrayBuffer)return voice.receive(e.data);
      const m=JSON.parse(e.data);
      switch(m.type){
-       case 'pong':return;
+       case 'pong':{
+         if(!pingTime)return;
+         const ms=performance.now()-pingTime;pingTime=0;
+         rtt=Math.round(rtt?.35*rtt+.65*ms:ms);
+         $('#roomInfo').dataset.ping=Math.max(1,rtt)+' ms';
+         return
+       }
        case 'busy':
          socket=null;ws.close();reconnect();
          status.textContent='原连接仍在线，正在等待释放。若已在另一个标签页游戏，可取消重连。';
@@ -196,7 +209,7 @@ function createOnline(onMessage,onExit){
        case 'ticket':remember({code:m.code,token:m.token,grace:m.grace});return;
        case 'roster':{
          const previous=room?.phase;
-         if(!room)voice.start();
+         if(!room){voice.start();send('ping')}
          deadline=0;lobby.hidden=true;turn=m.turn;
          room={...m,ids:m.members.map(p=>p.id),names:Object.fromEntries(m.members.map(p=>[p.id,p.name])),
            mics:m.members.filter(p=>p.mic).map(p=>p.id)};
@@ -207,7 +220,7 @@ function createOnline(onMessage,onExit){
              onMessage({type:'room'});$('#clubAudio').append($('#voicePanel'));
            }else $('#settings').before($('#voicePanel'));
          }
-         drawRoom();return;
+         drawRoom();if(m.phase==='room')onMessage({type:'prepare'});return;
        }
        case 'mic':
          room.members.find(p=>p.id===m.id).mic=m.on;
@@ -226,5 +239,5 @@ function createOnline(onMessage,onExit){
  $('#leave').onclick=()=>{close();onExit()};
  $('#create').onclick=()=>connect('create');
  $('#rooms').onsubmit=e=>{e.preventDefault();connect('join')};
- return {send,close,init,ready,leave,get room(){return room},get active(){return !!room}};
+ return {send,close,init,ready,leave,get avatar(){return profile?.avatar??0},get room(){return room},get active(){return !!room}};
 }

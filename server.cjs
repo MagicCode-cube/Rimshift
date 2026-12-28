@@ -168,9 +168,10 @@ wss.on('connection',(ws,req)=>{
      // Optional spectator cues. Keep the 31-field player snapshot compatible.
      const motion=r.motion[i]=Array.isArray(m.motion)&&m.motion.length===5&&
        m.motion.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)?m.motion:null;
-     const state=JSON.stringify({type:'state',seat:i,data:m.data,motion});
+     const stamp=Number.isSafeInteger(m.stamp)&&m.stamp>=0?m.stamp:undefined;
+     const state=JSON.stringify({type:'state',seat:i,data:m.data,motion,stamp});
      for(const peer of r.players){
-       if(peer!==p&&peer.ws?.readyState===1&&peer.ws.bufferedAmount<32768)peer.ws.send(state);
+       if(peer!==p&&peer.ws?.readyState===1&&peer.ws.bufferedAmount<(m.data[19]?16384:6144))peer.ws.send(state);
      }
    }
  });
@@ -183,12 +184,14 @@ wss.on('connection',(ws,req)=>{
    interrupt(r,p);
  });
 });
+// Check every three seconds. A dead socket is removed in 9–12 seconds,
+// well inside the reconnect reservation on a client that lost transport.
 setInterval(()=>{
  for(const ws of wss.clients){
    if(ws.misses>=3)ws.terminate();
    else if(ws.readyState===1){ws.misses++;ws.ping()}
  }
-},5000).unref();
+},3000).unref();
 if(require.main===module&&process.argv[2]==='--guest'){
  const prompt=require('node:readline').createInterface({input:process.stdin,output:process.stdout});
  prompt.question('Host LAN address (http://192.168.1.20:8080): ',input=>{

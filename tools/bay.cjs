@@ -1,0 +1,45 @@
+// Render the release build at a set of fixed look directions incl. warmup
+// and first person. Test-only instrumentation; no global dev cheats.
+const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+process.chdir(path.join(__dirname,'..'));
+(async()=>{
+ const b=await chromium.launch({channel:process.env.PW_CHANNEL||'msedge',args:['--enable-unsafe-swiftshader','--disable-background-networking']});
+ try{
+   const W=+(process.env.COURT_WIDTH||1360),dir=process.env.COURT_DIR||'shots';
+   fs.mkdirSync(dir,{recursive:true});
+   const page=await b.newPage({viewport:{width:W,height:Math.round(W*9/16)}});
+   const errors=[];
+   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+   page.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.error(e.text())}});
+   const source=fs.readFileSync('src/game.js','utf8').replace('warm().then(()=>{','warm().then(()=>{window.inspectBay=s=>eval(s);frame(0);return;').replaceAll('requestAnimationFrame(frame)','void 0');
+   await page.route('**/game.js',r=>r.fulfill({contentType:'text/javascript',body:source}));
+   await page.goto(pathToFileURL(path.resolve('index.html')).href);
+   await require('./room-ui.cjs').profile(page,'海湾球手');
+   const run=s=>page.evaluate(s=>inspectBay(s),s);
+   async function shot(name,s){
+     await run(s);await page.waitForTimeout(140);await page.screenshot({path:dir+'/bay-'+name+'.jpg',quality:94})
+   }
+   await shot('menu','frame(10)');
+   await page.click('#play');
+   await shot('game','intro=0;t=3.45;frame(16)');
+   console.log(await run('({actor:rival.skin,textures:renderer.info.memory.textures})'));
+   await run("home();menu.hidden=true;ball.visible=blob.visible=rival.root.visible=foot.visible=false;camera.fov=65;camera.updateProjectionMatrix()");
+   const views={
+     hoop:[0,1.72,7.11,0,2.1,0],
+     sea:[1.7,2.45,-1.34,4,2.1,-13],
+     vista:[-8,5.9,11,0,1.65,0],
+     west:[-4.1,1.72,4,-20,4.2,0],
+     east:[6.5,1.72,.1,18,4,3],
+     back:[0,1.84,4.3,1,3.8,14],
+     boardwalk:[13,4.05,9,-3,2.2,17],
+     corner:[-8,1.7,-.6,0,2.83,0],
+     overview:[-12.5,13,16,0,0,4]
+   };
+   for(const [name,v] of Object.entries(views)){
+     await shot(name,`camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3)});coast.sky.position.copy(camera.position);renderer.clear();renderer.render(scene,camera)`);
+     if(name==='hoop')console.log(await run('renderer.info.render'))
+   }
+   assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

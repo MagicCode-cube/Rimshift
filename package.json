@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "start": "node server.cjs",
-    "test": "node tools/profile.cjs && node tools/menu.cjs && node tools/rounds.cjs && node tools/reconnect.cjs && node tools/defense.cjs && node tools/online.cjs && node tools/voice.cjs && node tools/wheel.cjs && node tools/spectator.cjs"
+    "test:rig": "node tools/clearance.cjs && node tools/surface.cjs && node tools/rig-qa.cjs && node tools/faces-qa.cjs && node tools/actions.cjs",
+    "test": "node tools/jitter.cjs && node tools/locker.cjs && node tools/profile.cjs && node tools/menu.cjs && node tools/rounds.cjs && node tools/reconnect.cjs && node tools/defense.cjs && node tools/online.cjs && node tools/voice.cjs && node tools/wheel.cjs && node tools/spectator.cjs"
   },
   "dependencies": {
     "ws": "8.23.4"
