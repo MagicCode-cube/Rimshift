@@ -8,7 +8,7 @@ window.buildBaitaSurface=function(T,district){
  canvas.width=canvas.height=2048;
  const c=canvas.getContext('2d'),size=34;
  c.scale(canvas.width/size,canvas.height/size);
- const red='#bf6050',white='#f6f1dc';
+ const red='#b65d50',white='#f1eddb';
  const fill=(x,z,w,d,color)=>{c.fillStyle=color;c.fillRect(x,z,w,d)};
  const line=(x,z,u,v)=>{c.beginPath();c.moveTo(x,z);c.lineTo(u,v);c.stroke()};
  const arc=(x,z,r,a,b)=>{c.beginPath();c.arc(x,z,r,a,b);c.stroke()};
@@ -18,7 +18,7 @@ window.buildBaitaSurface=function(T,district){
    c.strokeStyle=white;c.lineWidth=width;c.strokeRect(-w/2,-d/2,w,d);
  }
  fill(0,0,size,size,red);
- panel(8,15,15,28,'#639571',.055);
+ panel(8,15,15,28,'#639177',.055);
  c.beginPath();c.arc(0,0,1.8,0,2*pi);c.fillStyle=red;c.fill();c.stroke();
  line(-7.5,0,7.5,0);
  const theta=Math.acos(6.6/6.75);
@@ -41,6 +41,19 @@ window.buildBaitaSurface=function(T,district){
      c.lineWidth=.004+.018*random();
      c.strokeStyle=i%4?'#281c192a':'#ffe6c830';
      arc(x,z,.11+random()*.2,a,a+.18+.9*random())
+   }
+   // Heel rubs concentrate at the free-throw stripe and both elbows.
+   // Keep the grit itself in site space so neighbouring courts differ.
+   for(let i=0;i<210;i++){
+     const a=random()*2*pi,r=random()**.7,elbow=i%3===0;
+     const x=r*cos(a)*(elbow?.83:1.55)+(elbow?(i%2?2.45:-2.45):0);
+     const z=r*sin(a)*.74+(i%4?4.6:.74);
+     c.save();c.translate(x,z);c.rotate(a+.24);
+     const rub=c.createLinearGradient(-.14,0,.13,0);
+     rub.addColorStop(0,'#1c130e00');rub.addColorStop(.76,i%5?'#2317121a':'#ffe6c82d');rub.addColorStop(1,'#2d161400');
+     c.fillStyle=rub;
+     for(let k=0;k<4;k++)c.fillRect(-.14,k*.019,.14+random()*.16,.008+random()*.012);
+     c.restore()
    }
    c.restore()
  }
@@ -65,11 +78,11 @@ window.buildBaitaSurface=function(T,district){
  fill(23.86,23.72,.28,.56,'#70423b');
  for(let i=0;i<9;i++)fill(23.88,23.75+i*.058,.24,.028,'#352f2d');
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
- // Shared, mipmapped material grain. R is the aggregate, G and B are
+ // R and A encode two independent axes of aggregate. G and B are
  // periodic value noise sampled at different scales across the whole site.
  const n=512,bytes=new Uint8Array(n*n*4);
  for(let i=0;i<n*n;i++){
-   bytes[i*4]=random()*256;bytes[i*4+3]=255
+   bytes[i*4]=random()*256;bytes[i*4+3]=random()*256
  }
  for(const [ch,cells] of [[1,16],[2,64]]){
    const grid=Float32Array.from({length:cells*cells},()=>random()*255);
@@ -85,24 +98,35 @@ window.buildBaitaSurface=function(T,district){
  const texture=new T.DataTexture(bytes,n,n);
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
  texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;
- texture.generateMipmaps=true;texture.needsUpdate=true;
- const material=new T.MeshStandardMaterial({map,roughness:.83});
+ texture.generateMipmaps=true;texture.anisotropy=2;texture.needsUpdate=true;
+ const material=new T.MeshStandardMaterial({map,roughness:.85});
  material.onBeforeCompile=shader=>{
    shader.uniforms.aggregate={value:texture};
-   shader.vertexShader='varying vec2 site;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-     '#include <begin_vertex>\n site=position.xz;');
-   shader.fragmentShader='varying vec2 site;uniform sampler2D aggregate;\n'+shader.fragmentShader
+   const vars='varying vec2 site;varying vec3 courtAxis;\n';
+   shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\n site=position.xz;courtAxis=modelViewMatrix[0].xyz;');
+   shader.fragmentShader=vars+'uniform sampler2D aggregate;\n'+shader.fragmentShader
      .replace('#include <map_fragment>',`
        #include <map_fragment>
        vec3 coarse=texture2D(aggregate,site*.037).rgb-.5;
-       vec3 detail=texture2D(aggregate,site*.389).rgb-.5;
-       float wear=coarse.g+.58*coarse.b+.28*detail.g+.12*detail.b;
-       float patches=smoothstep(.35,.68,wear);
-       diffuseColor.rgb*=1.+wear*.20+detail.r*.37+coarse.r*.087+detail.b*.09;
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.118,.115,.104),patches*.43);
+       vec4 fleck=texture2D(aggregate,site*.152).rgba-.5;
+       vec4 detail=texture2D(aggregate,site*.389).rgba-.5;
+       float wear=coarse.g+.52*coarse.b+.24*fleck.g+.21*detail.g+.14*detail.b;
+       float patches=smoothstep(.31,.67,wear);
+       float paint=smoothstep(.40,.74,min(diffuseColor.r,diffuseColor.g));
+       float scuff=smoothstep(.33,.51,detail.g*.6+fleck.a*.48+fleck.b*.32);
+       diffuseColor.rgb*=1.+wear*.22+detail.r*.46+fleck.r*.21+coarse.r*.073+detail.b*.095;
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.113,.106,.099),patches*.39+paint*scuff*.34);
+       diffuseColor.rgb+=vec3(.019,.018,.016)*smoothstep(.27,.47,detail.a);
      `).replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor+=.15*detail.r-.17*patches;
+       roughnessFactor+=.12*detail.r-.13*patches-.054*paint;
+     `).replace('#include <normal_fragment_maps>',`
+       #include <normal_fragment_maps>
+       // Fine grit softens to an even rough surface at distance. Both
+       // axes are tied to the court so fast dribbles never drag the glint.
+       vec2 slope=(detail.ra*.21+fleck.ra*.072)*(1.-smoothstep(3.,12.,length(vViewPosition)));
+       normal=normalize(normal+slope.x*courtAxis+slope.y*cross(courtAxis,normal));
      `)
  };
 

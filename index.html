@@ -24,7 +24,18 @@
   <button data-court="vale"><span class="mapArt"></span><small>03　 /　 10:24</small><em>当前球场</em><span class="mapDesc"><b>风车谷</b><i>CLOVER VALE</i><span>高山牧场　·　草地</span></span></button>
   <button data-court="baita"><span class="mapArt"></span><small>04　 /　 16:40</small><em>当前球场</em><span class="mapDesc"><b>白塔中学</b><i>BAITA CAMPUS</i><span>四川南充　·　本部球场</span></span></button>
  </div>
- <p>点击地图即可切换。联机时，所有人跟随房主建房时选择的球场。</p>
+ <div id="campusTime" role="group" aria-labelledby="campusLabel">
+  <div id="campusLabel"><b>白塔中学</b> <span>球场时段</span></div>
+  <button type="button" data-light="day" aria-pressed="true">
+   <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6.4" fill="currentColor"/><path d="M16 2v3m0 22v3M2 16h3m22 0h3M6 6l2 2m16 16 2 2M6 26l2-2M24 8l2-2"/></svg>
+   <strong>晴天下午</strong><time>16:40</time>
+  </button>
+  <button type="button" data-light="dusk" aria-pressed="false">
+   <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 19a7 7 0 1 1 14 0Z" fill="currentColor"/><path d="M16 4v3M3.5 10 6 12m20 0 2.5-2M2 19h28M6 24h20m-14 4h8"/></svg>
+   <strong>黄昏傍晚</strong><time>18:40</time>
+  </button>
+ </div>
+ <p>点击地图或时段即可切换。联机时，所有人跟随房主建房时的选择。</p>
 </dialog>
 <dialog id="profile" class="card" aria-labelledby="profileTitle">
 <form id="identity">
@@ -179,6 +190,9 @@
 <script src="src/day-bank.js"></script><script src="src/vale-atlas.js"></script><script src="src/vale-materials.js"></script><script src="src/vale-air.js"></script><script src="src/vale-hills.js"></script><script src="src/vale-farm.js"></script><script src="src/vale-fence.js"></script><script src="src/vale.js"></script>
 <script src="src/baita-batch.js"></script><script src="src/baita-surface.js"></script><script src="src/baita-north.js"></script><script src="src/baita-academic.js"></script>
 <script src="src/baita-border.js"></script><script src="src/baita-track.js"></script><script src="src/baita-flag.js"></script><script src="src/baita-blocks.js"></script>
+<script src="src/baita-housing.js"></script>
+<script src="src/baita-relief.js"></script>
+<script src="src/baita-practice.js"></script>
 <script src="src/baita.js"></script><script src="src/courts.js"></script>
 <script src="src/crown.js"></script><script src="src/spectator-fx.js"></script>
 <script src="vendor/three.min.js"></script><script src="src/roster.js"></script><script src="src/cloud-bank.js"></script><script src="src/atmosphere.js"></script><script src="src/sideline.js"></script><script src="src/harbour.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/faces.js"></script><script src="src/rival.js"></script><script src="src/athlete.js"></script><script src="src/sound.js"></script><script src="src/bindings.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/playback.js"></script><script src="src/spectator.js"></script><script src="src/locker.js"></script><script src="src/game.js"></script>

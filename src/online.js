@@ -218,7 +218,7 @@ function createOnline(onMessage,onExit,courts,settings){
      clearInterval(heartbeat);
      if(ticket)reconnect();else show('连接中断，请检查房间服务并重新连接。');
    }
-   ws.onopen=()=>{if(socket===ws)send(type,type==='rejoin'?ticket:{code:$('#code').value,...profile,court:courts.id})};
+   ws.onopen=()=>{if(socket===ws)send(type,type==='rejoin'?ticket:{code:$('#code').value,...profile,court:courts.id,dusk:courts.dusk})};
    ws.onclose=()=>{if(socket===ws){socket=null;lost()}};
    ws.onmessage=e=>{
      if(socket!==ws)return;
@@ -241,7 +241,7 @@ function createOnline(onMessage,onExit,courts,settings){
        case 'ticket':remember({code:m.code,token:m.token,grace:m.grace});return;
        case 'roster':{
          const previous=room?.phase;
-         if(!room){courts.join(m.court);voice.start();send('ping')}
+         if(!room){courts.join(m.court,m.dusk);voice.start();send('ping')}
          if(m.court==='baita'&&Number.isInteger(m.spot))courts.setSpot(m.spot);
          deadline=0;lobby.hidden=true;turn=m.turn;
          room={...m,ids:m.members.map(p=>p.id),names:Object.fromEntries(m.members.map(p=>[p.id,p.name])),

@@ -497,7 +497,30 @@ nav{position:relative}
 .mapDesc{position:absolute;bottom:1.46rem;left:1.65rem;display:grid;gap:.18rem}
 .mapDesc b{font:italic 1000 1.85rem "Microsoft YaHei"}.mapDesc i{font:italic 1000 1rem Arial;letter-spacing:.12em;color:var(--lime)}
 .mapDesc span{font-size:.87rem;font-weight:bold;margin-top:.38rem}
-#mapSelect p{color:#bdcbe1;font-size:.88rem;margin:1.3rem 0 0}
+#campusTime{margin-top:1.06rem;display:flex;align-items:center;gap:.45rem;background:linear-gradient(100deg,#081529,#192e48 58%,#0b1429);padding:.38rem .55rem .38rem 1.65rem;clip-path:polygon(.86rem 0,100% 0,calc(100% - .86rem) 100%,0 100%)}
+#campusLabel{margin-right:auto;display:flex;align-items:center;gap:.79rem}
+#campusLabel b{font:italic 1000 1.22rem "Microsoft YaHei"}
+#campusLabel span{font-size:.89rem;font-weight:bold;color:#bacce0}
+#campusLabel span::before{content:"";display:inline-block;width:.16rem;height:.94rem;vertical-align:-.16rem;margin-right:.85rem;background:var(--lime);transform:skew(-23deg)}
+#campusTime button{--tone:#82e3ff;--fade:#51b8ff;display:flex;align-items:center;justify-content:center;gap:.85rem;width:16rem;height:3.26rem;background:#253955;color:var(--cream);clip-path:polygon(.66rem 0,100% 0,calc(100% - .66rem) 100%,0 100%)}
+#campusTime [data-light=dusk]{--tone:#ffca76;--fade:#ff8964}
+#campusTime svg{width:1.7rem;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;color:var(--tone)}
+#campusTime time{font:italic 900 1.08rem Bahnschrift,Arial;letter-spacing:.04em;color:var(--tone)}
+#campusTime button[aria-pressed=true]{color:var(--ink);background:linear-gradient(105deg,var(--tone) 30%,var(--fade))}
+#campusTime [aria-pressed=true] :is(svg,time){color:inherit}
+#campusTime button:is(:hover,:focus-visible){color:var(--ink);background:var(--cream)}
+#campusTime button:is(:hover,:focus-visible) :is(svg,time){color:inherit}
+#campusTime button:focus-visible{box-shadow:inset 0 0 0 .23rem var(--lime)}
+#mapSelect[data-light=dusk] [data-court=baita] .mapArt{background-image:url("art/baita-dusk.jpg")}
+#mapSelect p{color:#bdcbe1;font-size:.88rem;margin:1rem 0 0}
+@media(max-width:620px){
+ #mapSelect .mapGrid button{max-height:clamp(11rem,18vh,18rem);width:100%}
+ #campusTime{display:grid;grid-template-columns:repeat(2,1fr);padding:.8rem;clip-path:none}
+ #campusLabel{grid-column:span 2;margin:.1rem 0 .4rem}
+ #campusTime button{width:auto;gap:.51rem}
+ #campusTime svg{width:1.45rem}
+}
+@media(max-width:370px){#campusTime time{display:none}}
 #settings{flex-wrap:wrap;gap:.65rem}
 #lobbyCourt{color:var(--lime);white-space:nowrap}
 #lobbyCourt:is(:hover,:focus-visible){color:var(--ink)}

@@ -67,16 +67,25 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
  // Multiple intersecting, tilted sprays per branch preserve silhouettes
  // from the sideline and from above. Wind acts on tips, never on trunks.
  const pos=[],uv=[],col=[],idx=[],motion=[],color=new T.Color();
+ // Only the school passes foliageOnly. Three crossing sprays at a branch
+ // tip share a facing so their different card normals never show through.
+ const exposure=[],evening={value:0};
+ let lastX,lastY,lastZ,sun;
  function spray(x,y,z,w,h,angle,lean,roll,slot,hex,shade){
    const n=pos.length/3,cos=Math.cos,sin=Math.sin;
    const C=cos(angle),S=sin(angle),u=cos(roll),v=sin(roll);
    color.setHex(hex);
+   if(foliageOnly&&(x!==lastX||y!==lastY||z!==lastZ)){
+     sun=slot===2?.35:Math.min(1,Math.max(0,.41-.4*C+.2*S+.11*sin(x*2.7+z)));
+     lastX=x;lastY=y;lastZ=z
+   }
    for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
      const i=(a-.5)*w,j=(b-.5)*h,A=i*u-j*v,B=j*u+i*v;
      pos.push(x+C*A+S*B*sin(lean),y+B*cos(lean),z-S*A+C*B*sin(lean));
      uv.push((slot%2+.01+.98*a)/2,(1-Math.floor(slot/2)+.01+.98*b)/2);
      const k=shade*(slot<2?.53+b*.78:.77+b*.42);
      col.push(color.r*k,color.g*k,color.b*k);
+     if(foliageOnly)exposure.push(sun+.28*(B/h));
      motion.push(b*(slot===2?.042:slot===3?.036:.077))
    }
    idx.push(n,n+1,n+2,n,n+2,n+3)
@@ -87,8 +96,10 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
    geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
    geo.setAttribute('wind',new T.Float32BufferAttribute(motion,1));
+   if(foliageOnly)geo.setAttribute('exposure',new T.Float32BufferAttribute(exposure,1));
    geo.setIndex(idx);
    const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:leaves,alphaTest:.39,alphaToCoverage:true});
+   m.customProgramCacheKey=()=>foliageOnly?'baita-canopy':'vale-canopy';
    m.onBeforeCompile=s=>{
      s.uniforms.clock=clock;
      s.vertexShader='attribute float wind; uniform float clock;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -97,9 +108,27 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
        transformed.x+=wind*(sin(breeze)+.32*sin(2.1*breeze));
        transformed.z+=wind*.48*cos(breeze*.61);
      `)
+     if(foliageOnly){
+       s.uniforms.evening=evening;
+       s.vertexShader='attribute float exposure; uniform float evening;\n'+s.vertexShader.replace('#include <color_vertex>',`
+         #include <color_vertex>
+         vec3 ray=normalize(vec3(-1.,mix(.82,.36,evening),mix(.44,.54,evening)));
+         vec3 sight=normalize(mat3(modelMatrix)*ray);
+         float through=max(dot(sight,normalize((modelMatrix*vec4(position,1.)).xyz-cameraPosition)),0.);
+         through=through*through*through;
+         float direct=smoothstep(.03,1.,exposure);
+         vec3 shade=mix(vec3(.48,.62,.97),vec3(.39,.39,.70),evening);
+         vec3 lit=mix(vec3(1.38,1.06,.77),vec3(1.47,.74,.45),evening);
+         vColor.rgb*=mix(shade,lit,direct)+through*vec3(.68,.32,.073);
+       `);
+       s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+         #include <color_fragment>
+         diffuseColor.rgb+=vec3(.002,.005,.009);
+       `)
+     }
    };
    mesh(geo,m,'leaf sprays and spruce boughs');
-   pos.length=uv.length=idx.length=col.length=motion.length=0
+   pos.length=uv.length=idx.length=col.length=motion.length=exposure.length=0
  }
- return {surface,project,spray,finish,shade,ready:Promise.all(decoded)}
+ return {surface,project,spray,finish,shade,ready:Promise.all(decoded),setDusk(value){evening.value=value?1:0}}
 };

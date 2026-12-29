@@ -32,6 +32,12 @@ const roomMap=process.argv[2]==='baita'?'baita':'vale';
      await p.click(button);await p.click('#mapSelect [data-court='+id+']');
      await p.waitForSelector('#mapSelect',{state:'hidden'});await check(p,id)
    }
+   async function light(p,button,value){
+     await p.click(button);await p.click('#campusTime [data-light='+value+']');
+     await p.waitForSelector('#mapSelect',{state:'hidden'});await check(p,'baita');
+     assert.equal(await run(p,'coast.dusk'),value==='dusk');
+     assert.equal(await p.getAttribute('#campusTime [aria-pressed=true]','data-light'),value);
+   }
    const p=await player('绿茵',true);
    await check(p,'bay');await p.click('#chooseMap');await p.waitForTimeout(300);
    await p.screenshot({path:'shots/courts.jpg',quality:94});
@@ -48,24 +54,42 @@ const roomMap=process.argv[2]==='baita'?'baita':'vale';
    await p.click('#play');const solo=await run(p,'coast.spot');assert(solo>=0&&solo<4);
    await p.keyboard.press('p');await p.click('#back');
    await p.click('#practice');const drill=await run(p,'coast.spot');assert(drill>=0&&drill<4&&drill!==solo);
-   await p.keyboard.press('p');await select(p,'#swapCourt','bay');await select(p,'#swapCourt','baita');
+   await p.keyboard.press('p');
+   const beforeLight=await run(p,state);
+   await light(p,'#swapCourt','dusk');
+   assert.equal(await run(p,state),beforeLight);
    assert.equal(await run(p,'coast.spot'),drill);
-   await select(p,'#swapCourt','bay');await p.click('#back');
+   await select(p,'#swapCourt','bay');assert.equal(await run(p,'coast.dusk'),false);
+   await select(p,'#swapCourt','baita');assert.equal(await run(p,'coast.dusk'),true);
+   assert.equal(await run(p,'coast.spot'),drill);
+   await p.click('#back');await p.reload();await p.waitForFunction(()=>window.ready);
+   assert.equal(await run(p,'coast.dusk'),true);await light(p,'#chooseMap','day');
+   await select(p,'#chooseMap','bay');
    await p.setViewportSize({width:980,height:600});
    for(let i=0;i<3;i++){await select(p,'#chooseMap','vale');await select(p,'#chooseMap','bay')}
    await p.close();console.log('File, reload, escape, repeated swaps and live match state OK');
    const [host,guest,watch]=await Promise.all(['小麦','薄雾','远山'].map(n=>player(n)));
-   await host.click('#online');await select(host,'#lobbyCourt',roomMap);await host.click('#create');
+   await host.click('#online');
+   if(roomMap==='baita')await light(host,'#lobbyCourt','dusk');
+   else await select(host,'#lobbyCourt',roomMap);
+   await host.click('#create');
    await host.waitForSelector('#invite:visible');
    async function join(p){
      await p.click('#online');await p.fill('#code',await host.textContent('#invite'));await p.click('#join');
      await check(p,roomMap);assert.equal(await p.evaluate(()=>localStorage.getItem('rimshift.court')),null)
+     assert.equal(await run(p,'coast.dusk'),roomMap==='baita');
+     assert.equal(await p.evaluate(()=>localStorage.getItem('rimshift.baita.dusk')),null);
    }
    await join(guest);await guest.waitForSelector('#club:visible');
    await ui.start(host,guest);await join(watch);await watch.waitForSelector('#watchHud:visible');
+   if(roomMap==='baita'){
+     const activeSpot=await run(watch,'coast.spot');
+     await watch.reload();await watch.waitForSelector('#watchHud:visible');
+     assert.equal(await run(watch,'coast.dusk'),true);assert.equal(await run(watch,'coast.spot'),activeSpot);
+   }
    await watch.keyboard.press('p');await watch.waitForSelector('#back:visible');
    assert(await watch.isHidden('#swapCourt'));await watch.click('#back');await watch.click('#quit');
-   await check(watch,'bay');await guest.keyboard.press('p');
+   await check(watch,'bay');assert.equal(await run(watch,'coast.dusk'),false);await guest.keyboard.press('p');
    await host.waitForSelector('#back:visible');assert(await host.isHidden('#swapCourt'));
    await guest.click('#back');await guest.click('#quit');await check(guest,'bay');
    await host.waitForSelector('#club:visible');await host.click('#quitRoom');await host.click('#quit');

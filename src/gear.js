@@ -331,7 +331,11 @@ window.createGear = function () {
     steel.color.setHex(school?0xe2e4d7:0x8c9aaa);
     stripe.color.setHex(school?0xe1e6da:meadow?0xffbe38:0xff6a28);
   }
-  return {hoop,makeBall,step,animate,swish,setCourt};
+  function settleNet(){
+    inside=false;impulse.set(0,0,0);swing.set(0,0,0);bloom=0;
+    if(netMoved){points.array.set(rest);points.needsUpdate=true;netMoved=false}
+  }
+  return {hoop,makeBall,step,animate,swish,setCourt,settleNet};
 };
 
 

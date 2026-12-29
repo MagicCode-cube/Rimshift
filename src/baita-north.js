@@ -1,6 +1,6 @@
 // North elevation. Dimensions fitted to the school photographs in docs/baita-references.md.
 // The raised terrace and the lower apron are separate levels in the view from the court.
-window.buildBaitaNorth = function (B) {
+window.buildBaitaNorth = function (B,T,district) {
   const high = 2.88, apron = 1.08, white = 0xf2eee2, rim = 0xd8d4c8;
   const steel = 0xb9bdbb, brass = 0xb8a38b;
   const glass = [0x345056, 0x4c6168, 0x3c5157, 0x586365, 0x2a383e, 0x547078];
@@ -28,6 +28,7 @@ window.buildBaitaNorth = function (B) {
   for(let i=0;i<17;i++){
     base.box(-58.5+i*3,1.21,-45.32,2.95,2.4,.15,[0x948e80,0xa29c8d,0x989589][i%3],'stone');
   }
+  fangzhengRelief(T,district,base);
   base.box(-34.5,high-.19,-45.36,51,.38,.42,0xc0ad9d,'stone');
   base.box(-34.5,high,-45.33,51,.085,.54,0xd3c6b8,'stone');
   fence(-59.8,-9.12,high,-45.42);
@@ -47,43 +48,63 @@ window.buildBaitaNorth = function (B) {
   base.box(-3,apron,-49.75,10.5,.03,2.9,0xc4b49f,'stone');
   for(let i=-5;i<=5;i++) rail.box(i-3,apron+.017,-49.75,.026,.008,2.92,0x896655,'stone');
   stairs(-3,12,-52,apron,10,.36);
-  // The recessed court beside the library is visible in 12159_26.
-  // Table count, orientation and finishes are provisional.
-  const deck=.54, court=B.batch('图书馆东侧 · 乒乓球台与石阶');
-  const trim=B.batch('乒乓球台 · 边线与网带',43,deck,-50,0,66);
-  court.box(43,.23,-50.65,17,.54,8.1,0x787777,'stone');
-  court.box(43,.51,-50.65,17,.06,8.1,0xaaa69a,'paving');
-  court.box(37.75,.28,-55.65,6.5,.66,1.9,0x645f4d,'stone');
-  court.box(37.75,.59,-54.73,6.5,.15,.13,0xbab5a8,'stone');
-  for(let k=0;k<3;k++){
-    const top=.18*(k+1),z=-45.7-k*.36;
-    court.box(43,top/2-.05,z,17,top,.36,0x615e59,'stone');
-    court.box(46.25,top/2-.025,-55.6+k*.36,10.5,top+.05,.36,0x918e85,'stone');
-    for(let i=0;i<10;i++)
-      court.box(35.35+i*1.7,top-.025,z+.012,1.694,.05,.384,i%3?0x918e85:0x87857e,'stone');
+  // DSC09715 shows a low court in the gap and a higher flight on the right.
+  // Leave the opening between the library and the peach gable unobstructed.
+  const deck=.42,court=B.batch('图书馆东 · 乒乓球平台和两段石阶');
+  const trim=B.batch('乒乓球台 · 边线与网带',0,0,0);
+  court.box(40.9,.155,-50.31,12.8,.47,8.48,0x696460,'stone');
+  court.box(40.9,.395,-50.31,12.8,.05,8.48,0x89857e,'paving');
+  court.box(53.8,.425,-50.79,13,.95,7.52,0x94867b,'paving');
+  court.box(40.8,.38,-55.89,12.6,.86,2.7,0x594635,'stone');
+  court.box(40.83,.64,-54.57,12.65,.44,.17,0xb7ae9c,'stone');
+  function granite(x1,x2,front,back,count,rise,shade){
+    const w=x2-x1,depth=(front-back)/count;
+    for(let i=0;i<count;i++){
+      const y=(i+1)*rise,z=front-i*depth;
+      court.box(x1+w/2,y/2-.05,z-depth/2,w,y,depth,shade,'stone');
+      const n=Math.ceil(w/1.26),step=w/n;
+      for(let j=0;j<n;j++)
+        court.box(x1+(j+.5)*step,y-.027,z-depth/2+.011,step-.012,.054,depth+.019,
+          [0x948b81,0x8c867d,0x837d77,0x998e84][(j+3*i)%4],'stone');
+      court.box(x1+w/2,y-.019,z+.024,w,.021,.015,0xc0b29c,'stone')
+    }
   }
-  // Low coping returns into the recess at both ends.
-  court.box(34.56,.81,-50.65,.12,.54,8.1,0xada597,'stone');
-  court.box(34.56,1.09,-50.65,.19,.05,8.1,0xd4cabb,'stone');
-  court.box(58.25,1.93,-46,13.5,3.94,.44,0x9c9b82,'stone');
-  court.box(58.25,3.97,-46,13.5,.14,.53,white);
-  for(const x of [37.4,43,48.6]){
-    const dx=x-43,blue=0x246486,leg=0x174955;
-    court.box(x,deck+.722,-50,2.74,.076,1.525,blue,'metal');
-    court.box(x,deck+.666,-50,2.68,.04,1.46,leg,'metal');
-    trim.box(dx,.762,0,2.74,.004,.014,white);
+  granite(34.5,47.3,-45.37,-46.07,2,.21,0x605850);
+  granite(47.3,60.3,-45.37,-47.03,5,.18,0x524e42);
+  court.box(47.275,.65,-50.4,.15,.51,7.33,0x787263,'stone');
+  court.box(34.56,.75,-50.55,.14,.66,9,0x9c9487,'stone');
+  court.box(34.56,1.08,-50.55,.19,.05,9.04,0xd4cabb,'stone');
+  // Grey boundary and bushy verge start after the ground-floor doors.
+  court.box(62.65,1.405,-46,4.7,2.91,.44,0x999582,'stone');
+  court.box(62.65,2.9,-46,4.77,.12,.57,0xbcb7a5,'stone');
+  court.box(60.32,1.4,-50.38,.26,2.9,8.72,0x938e7d,'stone');
+  // Open steel frame in front of the steps, outside the playing lines.
+  for(const z of [-44.55,-46.48]){
+    for(const x of [52.7,56.35,60]){
+      const foot=z<-46?.54:-.05;
+      court.cyl(x,(3.49+foot)/2,z,.033,3.49-foot,0x9b9e97,'metal');
+      if(z>-46)court.beam(x,3.49,z,x,3.49,-46.48,.065,steel,'metal')
+    }
+    court.box(56.35,3.49,z,7.38,.071,.071,steel,'metal')
+  }
+  // Three provisional tables with an aisle instead of a line across the doorway.
+  for(const [x,z] of [[37.4,-48.35],[43.52,-48.35],[40.6,-52.34]]){
+    const blue=0x326680,leg=0x1d4b52,y=deck+.76;
+    court.box(x,y-.033,z,2.74,.066,1.525,blue,'metal');
+    court.box(x,y-.093,z,2.66,.054,1.46,leg,'metal');
+    trim.box(x,y+.002,z,2.74,.004,.014,white);
     for(const s of [-1,1]){
-      trim.box(dx+s*1.36,.762,0,.02,.004,1.525,white);
-      trim.box(dx,.762,s*.7525,2.7,.004,.02,white);
-      court.box(x,deck+.785,-50+s*.827,.037,.27,.037,leg,'metal');
-      court.box(x+s*.88,deck+.035,-50,.115,.07,1.29,leg,'metal');
+      trim.box(x+s*1.36,y+.002,z,.02,.004,1.525,white);
+      trim.box(x,y+.002,z+s*.7525,2.7,.004,.02,white);
+      court.box(x,y+.025,z+s*.827,.037,.27,.037,leg,'metal');
+      court.box(x+s*.88,deck+.035,z,.115,.07,1.29,leg,'metal');
       for(const side of [-1,1]){
-        court.box(x+s*.88,deck+.358,-50+side*.52,.085,.576,.085,leg,'metal');
-        trim.beam(dx+s*.88,.18,side*.52,dx+s*.39,.65,side*.52,.04,leg,'metal');
+        court.box(x+s*.88,deck+.358,z+side*.52,.085,.576,.085,leg,'metal');
+        trim.beam(x+s*.88,deck+.18,z+side*.52,x+s*.39,deck+.65,z+side*.52,.04,leg,'metal');
       }
     }
-    court.box(x,deck+.836,-50,.015,.152,1.652,0x354752,'metal');
-    court.box(x,deck+.912,-50,.02,.015,1.68,white);
+    court.box(x,y+.076,z,.015,.152,1.652,0x354752,'metal');
+    court.box(x,y+.152,z,.02,.015,1.68,white);
   }
   // Four turned stone columns, two tall and two just inside, visible in the school ceremony photo.
   for(const s of [-1,1]){
@@ -234,20 +255,37 @@ window.buildBaitaNorth = function (B) {
         ld.box(x+.818*k,y+1.373,.154,.038,.34,.044,steel,'metal');
     }
   }
-  // Upper wing windows turn onto the court as four groups of narrow lights.
-  l.box(11.57,wing/2,-9.6,9.78,wing,11.46,ivory,'tile');
-  coping(11.57,-9.6,9.78,11.46,wing);
+  // The library end has wide strips of windows between tiled vertical returns.
+  // Leave the warm flank and its narrow strip of white tiles visible from court 2.
+  const h=wing,corner=15.04;
+  l.box(11.57,h/2,-8.07,9.78,h,12.76,ivory,'tile');
+  coping(11.57,-8.07,9.78,12.76,h);
+  l.box(16.477,h*.5,-4.65,.083,h-.21,4.21,0xc17b62,'tile');
+  l.box(16.518,h*.5,-6.84,.137,h,.35,ivory,'tile');
+  l.box(11.07,h*.5,-1.34,.59,h,.74,ivory,'tile');
+  l.box(15.53,h*.5,-1.305,1.94,h,.78,ivory,'tile');
   for(let i=0;i<5;i++){
     const y=i*story;
-    l.box(10.815,y+.735,-3.774,8.13,1.332,.218,0xb8653a,'tile');
+    l.box(10.73,y+.628,-1.56,8.05,1.255,.27,i===0?ivory:0xc57960,'tile');
     for(let k=0;k<2;k++){
-      const x=8.74+4.074*k;
-      frame(l,ld,x,y+2.425,-3.705,3.712,1.817,i+2*k,5);
+      const x=8.71+4.074*k;
+      frame(l,ld,x,y+2.32,-1.535,3.54,1.96,i+2*k,4);
+      if(i===1){
+        for(let m=-11;m<=11;m++)ld.box(x+m*.155,y+2.25,-1.165,.024,2.14,.033,0x928f86,'metal');
+        for(const v of [1.19,2.52,3.32])l.box(x,y+v,-1.165,3.62,.043,.058,steel,'metal')
+      }else if(i>1 && (k||i===3)){
+        const u=x+1.23;
+        l.box(u,y+.967,-1.134,.87,.61,.51,white,'metal');
+        ld.cyl(u-.085,y+.97,-.859,.23,.041,0x67696a,'metal',Math.PI/2);
+        for(let m=-2;m<=2;m++)ld.box(u-.085,y+.97+m*.075,-.834,.38,.015,.022,steel,'metal');
+        ld.beam(u+.42,y+.81,-1.036,u+.53,y+1.31,-1.423,.054,white)
+      }
     }
-    l.box(10.733,y+3.468,-3.677,8.196,.124,.39,white,'wall');
+    l.box(10.733,y+3.45,-1.385,8.196,.13,.43,white,'wall');
+    // White tiled corner and the blank salmon return in the photograph.
+    l.box(corner,y+1.75,-.936,.68,3.5,.1,ivory,'tile');
   }
-  l.box(15.7,wing/2,-3.772,1.608,wing,.304,ivory,'tile');
-  l.box(10.91,wing-.292,-3.796,8.51,.36,.139,0xe3dbcf,'tile');
+  l.box(10.91,wing-.292,-1.61,8.51,.36,.19,0xe3dbcf,'tile');
 
   // Against the left wing the deep orange panel sits behind a full-height white return.
   l.box(-10.31,wing/2,-8.91,7.36,wing,13.731,0xe4ddce,'tile');

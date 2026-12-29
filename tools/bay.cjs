@@ -11,6 +11,8 @@ process.chdir(path.join(__dirname,'..'));
    const page=await b.newPage({viewport:{width:W,height:Math.round(W*9/16)}});
    const court=['vale','baita'].includes(process.argv[2])?process.argv[2]:'bay';
    await page.addInitScript(id=>localStorage.setItem('rimshift.court',id),court);
+   const dusk=court==='baita'&&process.env.COURT_DUSK==='1';
+   if(dusk)await page.addInitScript(()=>localStorage.setItem('rimshift.baita.dusk','1'));
    const errors=[];
    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
    page.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.error(e.text())}});
@@ -34,8 +36,15 @@ process.chdir(path.join(__dirname,'..'));
      westFence:[-55,1.72,48,-59,1.8,60],
      eastFence:[48,1.72,48,52,1.8,60],
      bins:[53,1.72,54,56.5,.87,56],
-     librarySide:[28,1.72,-1,31,3,-23],
-     pingpong:[28,1.72,-16,30,1.5,-22],
+     librarySide:[28,1.72,-1,35,6.1,-26,54],
+     // DSC09715: sight line across the badminton courts. Roll only this
+     // inspection camera to compare the verticals in the handheld still.
+     kite:[17.8,1.62,8.425,39.18,4.4,-26.325,42,-.125],
+     relief:[-26,1.72,-13,-23,1.39,-20.8,43],
+     fangzheng:[-33,1.72,-.3,-25,3.8,-21,50],
+     residences:[35,1.72,-2,42,10,-26,55],
+     pingpong:[30,1.72,-15.5,33,1.45,-26,56],
+     fromCorner:[42,1.72,5,39,5,-27,62],
      hoop:[-.4,1.72,4.225,-2.8,2.38,-5],
      poster:[-4.1,2.2,8.5,-2,2.8,-1],
      baseline:[-5,1.72,-1.45,0,2.95,15],
@@ -68,7 +77,7 @@ process.chdir(path.join(__dirname,'..'));
    };
    for(const [name,v] of Object.entries(views)){
      if(process.env.COURT_VIEWS&&!process.env.COURT_VIEWS.split(',').includes(name))continue;
-     await shot(name,`camera.fov=${v[6]||65};camera.updateProjectionMatrix();camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3,6)});coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
+     await shot(name,`camera.fov=${v[6]||65};camera.updateProjectionMatrix();camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3,6)});camera.rotateZ(${v[7]||0});coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
      if(name==='hoop')console.log(await run('renderer.info.render'))
      if(name==='poster'&&process.env.COURT_CARD){
        const card=await page.evaluate(()=>{
@@ -77,7 +86,7 @@ process.chdir(path.join(__dirname,'..'));
          c.getContext('2d').drawImage(document.querySelector('#view'),0,0,960,540);
          return c.toDataURL('image/jpeg',.92).split(',')[1]
        });
-       fs.writeFileSync('art/'+(court==='baita'?'baita':court==='vale'?'clover-vale':'sunset-bay')+'.jpg',Buffer.from(card,'base64'));
+       fs.writeFileSync('art/'+(dusk?'baita-dusk':court==='baita'?'baita':court==='vale'?'clover-vale':'sunset-bay')+'.jpg',Buffer.from(card,'base64'));
      }
    }
    if(court==='baita'){

@@ -12,7 +12,8 @@ const gear=createGear(),rival=createAthlete(),hands=createHands(),ball=gear.make
 scene.add(gear.hoop,rival.root,ball);foreground.add(hands.root,held);
 const key=new T.DirectionalLight(0xffddaa,2.13);key.position.set(1,1,-1);
 const fill=new T.DirectionalLight(0xd8eaff,1.05);fill.position.set(-2,1,1);
-foreground.add(new T.HemisphereLight(0xfffaff,0xffbb9e,1.62),key,fill);
+const handSky=new T.HemisphereLight(0xfffaff,0xffbb9e,1.62);
+foreground.add(handSky,key,fill);
 const blob=courtShadow(scene),foot=courtShadow(scene),hoop=V(0,3.05,0);
 const settings=createComfort(),pref=settings.camera;
 effects.setMix(settings.mix);
@@ -43,20 +44,73 @@ function moveBurst(dt){
  }
  burstMesh.instanceMatrix.needsUpdate=true
 }
-let nextShadow=0,halfWidth=9,halfEnd=11.925;
+let nextShadow=0,halfWidth=9,halfEnd=11.925,free=null;
+function placeRim(g){
+ const x=g?.x??0,z=g?.z??0;
+ hoop.set(x,3.05,z);
+ gear.hoop.position.set(x,0,z);gear.hoop.rotation.y=g?.sign<0?pi:0;
+ gear.settleNet();
+ nextShadow=0
+}
 const coast=createCourts(scene,(id,orientation=1)=>{
  nextShadow=0;gear.setCourt(id);
  const campus=id==='baita';
+ if(free&&mode!=='menu'&&!campus){
+   // Preserve the local shot when switching to a single-court map on pause.
+   const s=free.current.sign;
+   for(const p of [me,ball.position]){p.x=(p.x-hoop.x)*s;p.z=(p.z-hoop.z)*s}
+   for(const v of [vel,dir,flight]){v.x*=s;v.z*=s}
+   if(layup)layup.forward.multiplyScalar(s);
+   if(s<0)yaw+=pi;
+   free.target(free.home);trail?.reset()
+ }
+ free=campus&&training&&mode!=='menu'?coast.practice:null;
+ placeRim(free?.current);
  camera.far=campus?392:220;camera.updateProjectionMatrix();
  halfWidth=campus?7.5:9;halfEnd=campus?12.425:11.925;
  if(mode!=='menu'){
    if(out(me))limit(me);
    if(out(ai))limit(ai)
+   if(training)scoreUI()
  }
  key.color.setHex(id==='bay'?0xffddaa:0xfff3d9);
  key.position.set(id==='bay'?1:-orientation,1,campus?.4*orientation:-1)
 });
+// First-person hands are drawn by a separate camera. Put the campus sun
+// into eye coordinates so it stays on the same side of the ball on turns.
+let handLight='';
+const toEye=new T.Quaternion();
+function syncHands(){
+ const campus=coast.id==='baita',dusk=coast.dusk;
+ const light=dusk?'dusk':coast.id;
+ if(light!==handLight){
+   handLight=light;
+   key.color.setHex(dusk?0xffbe87:campus?0xffe6c6:coast.id==='bay'?0xffddaa:0xfff3d9);
+   key.intensity=dusk?2.04:2.13;
+   fill.color.setHex(dusk?0xb7c4f1:0xd8eaff);
+   fill.intensity=dusk?.87:1.05;
+   handSky.color.setHex(dusk?0xc6ceee:campus?0xe9f2ff:0xfffaff);
+   handSky.groundColor.setHex(dusk?0xe4a186:campus?0xd4bfad:0xffbb9e);
+   handSky.intensity=dusk?1.39:1.62;
+   if(!campus)fill.position.set(-2,1,1);
+   nextShadow=0
+ }
+ if(campus){
+   const s=coast.spot>=2?-1:1;
+   toEye.copy(camera.quaternion).invert();
+   key.position.set(-s,dusk?.36:.82,s*(dusk?.54:.44)).applyQuaternion(toEye);
+   fill.position.set(s*.8,.92,-s*.55).applyQuaternion(toEye)
+ }
+}
 const updateText=(node,value)=>{if(node.textContent!==value)node.textContent=value};
+const rangeToRim=()=>Math.hypot(me.x-hoop.x,me.z-hoop.z);
+const rimYaw=()=>Math.atan2(me.x-hoop.x,me.z-hoop.z);
+const radialToPlayer=p=>p.set(me.x-hoop.x,0,me.z-hoop.z);
+function selectPracticeRim(){
+ const g=free.choose(me,yaw);
+ if(g===free.current)return;
+ free.target(g);placeRim(g);scoreUI()
+}
 const hudPart=Object.fromEntries(['pauseHint','clock','beat','aim','range','power','zone','wipe','feedback','tell','drive small','pressure','pressure i'].map(key=>[key,$('#'+key)]));
 const segmentFill=[];
 const runLines=$('#rush'),needle=$('#needle'),track=$('#track'),arcLength=track.getTotalLength(),segments=all('#drive i');
@@ -205,12 +259,16 @@ function scoreUI(){
  const [left,right]=all('.playerName');
  left.textContent=training?'命中':room?room.names[room.self]:'你';
  right.textContent=training?'出手':room?room.names[room.ids.find(id=>id!==room.self)]:coastRoster[locker.id].name;
- $('#target').textContent=training?'自由练习　/　命中率 '+(attempts?Math.round(made/attempts*100):0)+'%':'先得 11 分'}
+ $('#target').textContent=training?(free?free.current.label:'自由练习')+'　/　命中率 '+(attempts?Math.round(made/attempts*100):0)+'%':'先得 11 分'}
 function start(probe){
  coast.beginMatch();
+ free=probe?coast.practice:null;
+ if(free){free.target(free.home);placeRim(free.home)}
  blocks=possessions=deepDrought=0;lastDeep=false;
  training=probe;score=[0,0];made=attempts=stops=repeats=preSide=0;energy=3;reset(true,true);resume()}
 function reset(off,first=false){
+ const roaming=free&&!first;
+ const previousLook=lookWait;
  // Do not carry a held shot or guard into another possession.
  for(const [input,id] of heldInputs)if(!/^Key[WASD]$/.test(id)){heldInputs.delete(input);keys.delete(id)}
  playback.clear();
@@ -232,9 +290,14 @@ function reset(off,first=false){
  }
  aiFake=Math.random()<.25;hand=carry=1;botHand=botCarry=-1;
  energy=3;beat=botBeat=.5;
- if(!training||first||out(me))me.set(0,0,off?7.11:4.9);
- ai.set(off?.18:0,0,off?4.7:7.25);av.set(0,0,0);vel.set(0,0,0);
- yaw=off?Math.atan2(me.x,me.z):pi;pitch=off?Math.atan2(1.33,me.length()):-.09;
+ ai.set(off?.18:0,0,off?4.7:7.25);av.set(0,0,0);
+ if(roaming){
+   intro=0;lookWait=previousLook;selectPracticeRim()
+ }else{
+   if(!training||first||out(me))me.set(0,0,off?7.11:4.9);
+   vel.set(0,0,0);
+   yaw=off?rimYaw():pi;pitch=off?Math.atan2(1.33,rangeToRim()):-.09
+ }
  remoteYaw=off?pi:0;rival.root.rotation.y=off?0:pi;
  $('#result b').textContent=$('#result small').textContent=$('#tell').textContent='';
  showKeys(off);
@@ -281,6 +344,8 @@ function panel(name,remote=false){
 }
 function home(){
  hud.classList.remove('vsChampion');
+ if(free){free.target(free.home);free=null;placeRim()}
+ training=false;
  screen=mode='menu';leaveCourt();spectator.leave();net.close();coast.restore();
  $('#rotation').hidden=$('#prefs').hidden=true;
  ink.reset();trail?.reset();freeze=0;runLines.getAnimations().forEach(x=>x.cancel());
@@ -330,7 +395,7 @@ addEventListener('mousemove',e=>{
    if(document.pointerLockElement===view)spectator.look(e.movementX,e.movementY);
    return
  }
- if((mode!=='live'&&pref.flight>0)||Math.abs(e.movementX)+Math.abs(e.movementY)>450)return;
+ if((!free&&mode!=='live'&&pref.flight>0)||Math.abs(e.movementX)+Math.abs(e.movementY)>450)return;
  let s=.00195*pref.sensitivity/100;yaw-=e.movementX*s;pitch=clamp(pitch-e.movementY*s,-.89,1.32);lookWait=.86;
 });
 function press(input){
@@ -391,18 +456,18 @@ function fakeShot(){
  notify(closeout?'拜佛 · 诱出防守':'拜佛','#ffe472',.51);
 }
 function getFinish(){
- const d=me.length(),aligned=Math.cos(yaw-Math.atan2(me.x,me.z))>.36;
- if(!aligned)return '';
+ const d=rangeToRim(),aligned=Math.cos(yaw-rimYaw())>.36;
+ if(!aligned||d<.72||(free&&(me.z-hoop.z)*free.current.sign<-.15))return '';
  if((dash>0||glideWindow>0)&&d<4.75)return 'glide';
  if(d>3.05||(vel.length()<2.4&&!perfect))return '';
- const angleIn=Math.abs(Math.atan2(me.x,me.z));
+ const angleIn=Math.acos(clamp((me.z-hoop.z)*(free?.current.sign??1)/d,-1,1));
  return angleIn<.52?'high':angleIn<1.04?'finger':'low'
 }
 function takeOff(style){
- const d=me.length(),sideSpeed=(vel.x*me.z-vel.z*me.x)/d;
- const side=Math.abs(me.x)>.48?Math.sign(me.x):Math.abs(sideSpeed)>1.3?Math.sign(sideSpeed):hand;
+ const forward=radialToPlayer(V()),d=forward.length(),sideSpeed=(vel.x*forward.z-vel.z*forward.x)/d;
+ const side=Math.abs(forward.x)>.48?Math.sign(forward.x)*(free?.current.sign??1):Math.abs(sideSpeed)>1.3?Math.sign(sideSpeed):hand;
  const time={high:.425,finger:.47,low:.48,glide:.59}[style];
- layup={style,side,time,origin:me.clone(),forward:me.clone().divideScalar(d),arc:clamp(sideSpeed*.072,-.54,.54),distance:d};
+ layup={style,side,time,origin:me.clone(),forward:forward.divideScalar(d),arc:clamp(sideSpeed*.072,-.54,.54),distance:d};
  if(style==='glide'){
   layup.arc=Math.abs(layup.arc)<.22?side*.36:layup.arc;
   ink.hit('lift');FX('float')
@@ -432,6 +497,7 @@ function primary(){
  if(screen!=='game'||mode!=='live'||penalty>0)return;
  if(attack){
   if(charge>=0)return;
+  if(free)selectPracticeRim();
   const style=getFinish();
   if(style){takeOff(style);return}
   if(dash>0){
@@ -568,8 +634,9 @@ function brake(){
    notify('晃开防守 · 空位','#ffe47b',.72)
  }else notify('急停后撤');FX('shoe')
 }
-function out(p){return Math.abs(p.x)>halfWidth||p.z< -1.575||p.z>halfEnd}
+function out(p){return !(free&&p===me)&&(Math.abs(p.x)>halfWidth||p.z< -1.575||p.z>halfEnd)}
 function limit(p){
+ if(free&&p===me){free.constrain(p);return}
  p.x=clamp(p.x,.08-halfWidth,halfWidth-.08);p.z=clamp(p.z,-1.47,halfEnd-.085);
  if(p.length()<1.09)p.setLength(1.09)}
 function plan(dt){
@@ -718,20 +785,24 @@ function move(dt){
   const sweep=glide?1.55:1;
   wish.copy(axis).multiplyScalar(-reach/layup.time*(1.32-.64*u));
   wish.addScaledVector(side,(Math.cos(pi*u)*layup.arc*pi*sweep+layup.side*(glide?.51:.23))/layup.time);
-  if(me.length()<1.47)wish.addScaledVector(axis,Math.max(0,-wish.dot(axis))*clamp((1.47-me.length())/.32));
+  const distance=rangeToRim();
+  if(distance<1.47)wish.addScaledVector(axis,Math.max(0,-wish.dot(axis))*clamp((1.47-distance)/.32));
  }else if(dash){
   const curved=cutDrive||queued>0;
   wish.copy(dir);
   if(curved&&!straight){
     const bend=ease((dashLength-dash-.095)/.18);
-    wish.lerp(me.clone().normalize().negate(),bend).normalize();
+    wish.lerp(radialToPlayer(V()).normalize().negate(),bend).normalize();
   }
   wish.multiplyScalar(curved?11.8:10.85)
- }else if(queued>0)wish.copy(me).normalize().multiplyScalar(-7.3);
+ }else if(queued>0)radialToPlayer(wish).normalize().multiplyScalar(-7.3);
  else if(back)wish.copy(dir).multiplyScalar(slip?6.08:5.7);
  vel.lerp(wish,1-Math.exp(-dt*(dash||back||blueVelocity()?42:layup?26:19)));me.addScaledVector(vel,dt);
- if(me.length()<1.11)me.setLength(1.11);
- if(queued>0&&me.length()<4.65&&Math.cos(yaw-Math.atan2(me.x,me.z))>.36)takeOff('glide');
+ if(free){
+   free.constrain(me);
+   if(charge<0&&!queued)selectPracticeRim()
+ }else if(me.length()<1.11)me.setLength(1.11);
+ if(queued>0&&rangeToRim()<4.65&&Math.cos(yaw-rimYaw())>.36&&(!free||getFinish()==='glide'))takeOff('glide');
  if(!training){
  if(!net.active)plan(dt);
  else if(attack&&dash>.025&&aiGuard>.63&&dist()<2.34&&remoteFacing>.56){
@@ -759,7 +830,7 @@ function contestStrength(){
  const {front,up}=defense();
  return front?clamp((3-dist())/1.72)*(.46+.39*up):0
 }
-const timing=()=>clamp((.142-me.length()*.007+(perfect?.031:0))*(1-contestStrength())*(1-.22*heat),.012,.17);
+const timing=()=>clamp((.142-rangeToRim()*.007+(perfect?.031:0))*(1-contestStrength())*(1-.22*heat),.012,.17);
 const contested=()=>contestStrength()>.16;
 function jumpInRange(){
  if(training||(attack&&aiStun))return false;
@@ -785,12 +856,12 @@ function lateBlock(){
 }
 function launch(){
  if(mode!=='live')return;
- const from=attack?me:ai,d=from.length(),pressure=contested();
+ const from=attack?radialToPlayer(V()):ai,d=from.length(),pressure=contested();
  points=d>6.75||Math.abs(from.x)>6.6?3:2;
  let blockHit=false,miss=0,scatter=0,good=false;
  if(attack){
  attempts++;
- const dy=angle(yaw-Math.atan2(me.x,me.z)),dh=pitch-Math.atan2(1.33,d),err=Math.hypot(dy,dh),window=timing();
+ const dy=angle(yaw-rimYaw()),dh=pitch-Math.atan2(1.33,d),err=Math.hypot(dy,dh),window=timing();
  good=Math.abs(charge-.68)<=window;
  const accuracy=Math.max(0,err-.065)*Math.max(1.85,d)*.78;
  const off=Math.max(0,Math.abs(charge-.68)-window);
@@ -821,7 +892,7 @@ function launch(){
  const length=Math.hypot(aim.x-p.x,aim.z-p.z),rise=aim.y-p.y;
  const duration=Math.sqrt(2*(Math.max(length*(layup?.style==='finger'?1.34:1.07),layup?.style==='finger'?2.44:layup?.style==='low'?1.96:1.65)+Math.max(rise,0))/9.81);
  flight.subVectors(aim,p).divideScalar(duration);flight.y+=4.905*duration;
- if(attack&&!layup&&Math.abs(angle(yaw-Math.atan2(me.x,me.z)))>.55){
+ if(attack&&!layup&&Math.abs(angle(yaw-rimYaw()))>.55){
  flight.set(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(Math.max(2,d/duration));flight.y=5.1}
  if(blockHit)startSwat();
  scoreUI()
@@ -845,9 +916,12 @@ function fly(dt){
  stepBank+=dt;
  while(stepBank>=1/120){
  stepBank-=1/120;
- const hit=gear.step(ball.position,flight,1/120);
+ const hit=free?free.step(gear,ball.position,flight,1/120):gear.step(ball.position,flight,1/120);
  if(lateBlock())return;
  if(hit==='goal'&&!goal&&mode==='flight'){
+ if(free&&(hoop.x!==free.current.x||hoop.z!==free.current.z)){
+   placeRim(free.current);gear.swish()
+ }
  goal=true;ink.hit(attack?'score':'away');if(attack)made++;score[attack?0:1]+=points;FX('goal');
  flash(attack?'#d8ff4560':'#ff6e3944');finish((attack?'命中  +':'对手  +')+points,shotQuality+'　/　'+(points===3?'三分球':'两分球'))}
  else if(hit==='floor'){
@@ -896,6 +970,11 @@ function update(dt){
  }
  if(layup&&elapsed<.32&&!swat){
    vel.multiplyScalar(Math.exp(-dt*8));me.addScaledVector(vel,dt);limit(me)
+ }else if(free){
+   // Follow a shot or start running to another court before the ball returns.
+   const s=Math.sin(yaw),c=Math.cos(yaw),side=down('KeyD')-down('KeyA'),forward=down('KeyW')-down('KeyS');
+   const wish=V(c*side-s*forward,0,-s*side-c*forward).clampLength(0,1).multiplyScalar(6.55);
+   vel.lerp(wish,1-Math.exp(-dt*19));me.addScaledVector(vel,dt);free.constrain(me)
  }
  if(net.active&&!attack){if(air)ball.rotateX(-dt*5.7);return}
  if(air){if(attack)load=damp(load,1,18,dt);fly(dt);release=clamp(elapsed/.73)}
@@ -920,7 +999,7 @@ function renderPlayers(dt){
    if(!attack&&air&&sample[13])ball.position.set(sample[14],sample[15],sample[16])
  }else shownPosition.copy(ai);
  let jumping=block?.38*Math.sin(pi*block/.72):attack&&charge>=0?.31*ease((charge-.29)/.37)*(1-ease((charge-.79)/.37+elapsed*2.7)):0;
- let run=clamp(vel.length()/6.5)*(mode==='live'?1:0),stride=t*12.1;
+ let run=clamp(vel.length()/6.5)*(mode==='live'||free?1:0),stride=t*12.1;
  // Finish poses use a longer hang phase than a jumper, synchronised with
  // the arm extension and a soft landing instead of halting at the gather.
  const progress=layup?clamp(charge/layup.time):0,gliding=layup?.style==='glide';
@@ -936,7 +1015,12 @@ function renderPlayers(dt){
  let rate=layup?15:tracking?11:vel.length()>2?7:4.6;
  if(air&&!attack){rate=swat?13:6;lookWait=0}
  rate*=air?pref.flight/100:pref.follow/85;
- if(!stealAnim&&(!lookWait||layup||mode!=='live')){
+ // Never steer a run back to a basket the player is leaving. The usual
+ // follow assist still settles on a rim when facing it and preparing to shoot.
+ const range=rangeToRim();
+ const canTrack=!free||layup||(range>.93&&Math.abs(angle(rimYaw()-yaw))<.64&&
+   (charge>=0||vel.length()<.5)&&!lookWait);
+ if(canTrack&&!stealAnim&&(!lookWait||layup||mode!=='live')){
  let yawGoal=Math.atan2(me.x-focus.x,me.z-focus.z);
  yaw+=clamp(angle(yawGoal-yaw)*(1-Math.exp(-dt*rate)),-dt*5.2,dt*5.2);
  const targetPitch=Math.atan2(dy-(tracking||swat?y:1.72),Math.hypot(me.x-focus.x,me.z-focus.z));
@@ -944,9 +1028,9 @@ function renderPlayers(dt){
  camera.position.set(me.x,y,me.z);
  const strafe=clamp((vel.x*Math.cos(yaw)-vel.z*Math.sin(yaw))/4,-1,1);
  camLag=damp(camLag,attack&&air&&!swat?pref.flight/100*(.13*Math.sin(Math.min(pi,elapsed*2.65))+.15):0,12,dt);
- camera.rotation.set(pitch+(attack&&!swat?Math.atan2(3.05-y,me.length())-Math.atan2(1.33,me.length()):0)-(attack?Math.atan(.18*Math.tan(camera.fov*pi/360)):0)+camLag,yaw,sway*(lean+turn-.023*strafe-.016*hand*Math.sin(pi*dash/dashLength)),'YXZ');
+ camera.rotation.set(pitch+(attack&&!swat?Math.atan2(3.05-y,range)-Math.atan2(1.33,range):0)-(attack?Math.atan(.18*Math.tan(camera.fov*pi/360)):0)+camLag,yaw,sway*(lean+turn-.023*strafe-.016*hand*Math.sin(pi*dash/dashLength)),'YXZ');
  camera.fov=pref.fov+damp(camera.fov-pref.fov,pref.zoom/100*(dash*25+back*11-load*3+run*4+(gliding?hang*5:0)),11,dt);camera.updateProjectionMatrix();camera.updateMatrixWorld();
- eyes.fov=camera.fov;eyes.updateProjectionMatrix();
+ eyes.fov=camera.fov;eyes.updateProjectionMatrix();syncHands();
  let drill=1-(2*beat-1)**2,visibleBeat=sample?.[11]??botBeat,drillAI=1-(2*visibleBeat-1)**2;
  let flying=air&&attack&&elapsed<.16?camera.worldToLocal(ball.position.clone()):null;
  const show=layup||air?0:charge>=0?1-ease((charge-.225)/.18):fake?1:ease(load/.44);
@@ -981,14 +1065,14 @@ function ui(){
  const aiming=attack&&charge>=0&&mode==='live',beatMark=hudPart['beat'];
  if(hudPart.aim.hidden!==(mode!=='live'))hudPart.aim.hidden=mode!=='live';beatMark.setAttribute('r',aiming?10:attack?12+Math.sin(pi*beat)*16:18);
  beatMark.style.stroke=attack?(onBeat()&&!aiming?'#73ff76':'#ffffffae'):'#74eaff';beatMark.style.strokeWidth=attack&&onBeat()?4:2;
- updateText(hudPart['range'],attack?me.length().toFixed(1)+' M':dist().toFixed(1)+' M');
+ updateText(hudPart['range'],attack?rangeToRim().toFixed(1)+' M':dist().toFixed(1)+' M');
  hudPart['power'].style.display=aiming&&!layup?'block':'none';
  if(aiming&&!layup){
  let w=timing(),p=track.getPointAtLength(clamp(charge/1.05)*arcLength);
  hudPart['zone'].setAttribute('stroke-dasharray','0 '+(.68-w)*95+' '+w*190+' 101');
  needle.setAttribute('transform','translate('+p.x+' '+p.y+') rotate('+((.53-charge)*66)+')')}
  hud.classList.toggle('defend',!attack);hud.classList.toggle('air',air);
- hudPart['wipe'].style.opacity=Math.max(intro/.115,mode==='end'?clamp(1-endTime/.14):0);
+ hudPart['wipe'].style.opacity=Math.max(intro/.115,!free&&mode==='end'?clamp(1-endTime/.14):0);
  hudPart['feedback'].style.opacity=clamp(tipTime*5)*(hudPart['tell'].textContent?0:1);
  let prompt='';
  if(mode==='live'){
