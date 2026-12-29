@@ -23,7 +23,7 @@ function bridge(client){
 }
 const server=http.createServer((req,res)=>{
  const file=req.url.split('?')[0].replace(/^\/$/,'/index.html');
- if(!/^\/(index\.html|style\.css|src\/[\w-]+\.js|vendor\/three\.min\.js|vendor\/players\.png|art\/(sunset-bay|clover-vale|baita|baita-dusk)\.jpg)$/.test(file)){
+ if(!/^\/(index\.html|(style|opening|open-coin|open-court)\.css|src\/[\w-]+\.js|vendor\/three\.min\.js|vendor\/players\.png|art\/(sunset-bay|clover-vale|baita|baita-dusk|baita-overview)\.jpg)$/.test(file)){
    res.writeHead(404).end();return;
  }
  fs.readFile(__dirname+file,(err,data)=>{
@@ -48,10 +48,11 @@ function standings(r){
 }
 function roster(r){
  const ranking=standings(r);
+ const remaining=Math.max(0,(r.openingEnd||0)-Date.now());
  const members=r.players.map(({id,name,avatar,ready,mic,ws,wins,total,blocks,steals,plays})=>
    ({id,name,avatar,ready,mic,online:!!ws,wins,total,blocks,steals,plays}));
  for(const p of r.players)send(p.ws,{type:'roster',code:r.code,self:p.id,members,turn:r.turn,
-   ranking,champion:r.champion,spot:r.spot,dusk:r.dusk,
+   ranking,champion:r.champion,spot:r.spot,dusk:r.dusk,faces:r.faces,landed:r.landed,picks:r.picks,remaining,
    court:r.court,phase:r.phase,notice:r.notice,continuing:r.continuing,score:r.score,owner:r.owner});
 }
 function watch(r,p){
@@ -66,27 +67,83 @@ function round(r,fresh=false){
  });
 }
 function roomScreen(r,notice,continuing=false){
+ clearOpeningClock(r);
+ r.faces=r.picks=r.landed=undefined;
  r.turn++;r.phase='room';r.notice=notice;r.continuing=continuing;
  if(!continuing){r.score=[0,0];r.owner=0}
  r.players.forEach(p=>p.ready=false);
  roster(r);
 }
-function ready(r,p,m){
- if(r.phase==='live'||m.phase!==r.phase||typeof m.on!=='boolean')return;
- p.ready=m.on;
- if(r.players.length<2||!r.players.slice(0,2).every(s=>s.ws&&s.ready))return roster(r);
- const paused=r.phase==='paused';
- if(!paused&&!r.continuing){
-   // Draw without an immediate repeat. Disconnects, pause and possession
-   // changes preserve both the current site and the unfinished box score.
-   if(r.court==='baita')r.spot=r.spot==null?randomInt(4):(r.spot+1+randomInt(3))%4;
-   r.box=[0,1].map(()=>({blocks:0,steals:0,plays:0}))
- }
+function begin(r,paused=false){
  r.phase='live';r.notice='';r.continuing=false;
  r.players.forEach(s=>s.ready=false);
  roster(r);
  if(paused)broadcast(r,{type:'resume'});
  else round(r,true);
+}
+function opening(r){return ['coin','flip','pick'].includes(r.phase)}
+function connected(r){return r.players.length>=2&&r.players[0].ws&&r.players[1].ws}
+function clearOpeningClock(r){
+ clearTimeout(r.openingTimer);
+ r.openingTimer=undefined;r.openingEnd=0
+}
+function openingClock(r,ms){
+ clearOpeningClock(r);
+ r.openingEnd=Date.now()+ms;
+ r.openingTimer=setTimeout(()=>advanceOpening(r),ms);
+ r.openingTimer.unref()
+}
+function advanceOpening(r){
+ // Keep an expired deadline while disconnected. Rejoin advances once
+ // without extending the choice window or rerolling a settled result.
+ if(!connected(r)){r.openingTimer=undefined;return roster(r)}
+ clearOpeningClock(r);
+ if(r.phase==='flip'){
+   if(r.court!=='baita')return begin(r);
+   r.phase='pick';r.pickStart=++r.turn;return roster(r);
+ }
+ if(r.phase!=='coin')return;
+ if(r.faces[0]===null)r.faces[0]=r.faces[1]===null?randomInt(2):1-r.faces[1];
+ if(r.faces[1]===null)r.faces[1]=1-r.faces[0];
+ r.phase='flip';r.turn++;r.landed=randomInt(2);
+ r.owner=r.faces[0]===r.faces[1]?randomInt(2):r.faces.indexOf(r.landed);
+ openingClock(r,4000);
+ roster(r)
+}
+function coin(r,i,face){
+ if(r.phase!=='coin'||(face!==0&&face!==1)||r.faces[i]===face)return;
+ if(Date.now()>=r.openingEnd)return;
+ r.faces[i]=face;
+ if(r.faces[1-i]===null||!connected(r))return roster(r);
+ advanceOpening(r)
+}
+function pick(r,i,spot){
+ if(r.phase!=='pick'||!Number.isInteger(spot)||spot< -1||spot>27||r.picks[i]===spot)return;
+ r.picks[i]=spot;
+ // A confirmation applies only to the selection that was seen.
+ r.turn++;r.players.forEach(p=>p.ready=false);
+ roster(r);
+}
+function ready(r,p,m){
+ if(!['room','paused','pick'].includes(r.phase)||m.phase!==r.phase||typeof m.on!=='boolean')return;
+ if(r.phase==='pick'){
+   const [a,b]=r.picks;
+   if(a===null||b===null||(a!==b&&a!==-1&&b!==-1))return;
+ }
+ p.ready=m.on;
+ if(!connected(r)||!r.players.slice(0,2).every(s=>s.ready))return roster(r);
+ if(r.phase==='paused'||r.continuing)return begin(r,r.phase==='paused');
+ if(r.phase==='pick'){
+   const selected=Math.max(...r.picks);
+   r.spot=selected!==-1?selected:r.spot==null?randomInt(28):(r.spot+1+randomInt(27))%28;
+   return begin(r)
+ }
+ r.turn++;r.phase='coin';r.notice='';r.landed=null;
+ r.picks=[null,null];r.faces=[null,null];
+ openingClock(r,10000);
+ r.box=[0,1].map(()=>({blocks:0,steals:0,plays:0}));
+ r.players.forEach(s=>s.ready=false);
+ roster(r)
 }
 function finish(r){
  const [a,b]=r.players,winner=r.players[r.owner];
@@ -106,13 +163,13 @@ function remove(r,p){
  if(i<0)return;
  clearTimeout(p.timer);
  r.players.splice(i,1);
- if(!r.players.length)return rooms.delete(r.code);
+ if(!r.players.length){clearOpeningClock(r);return rooms.delete(r.code)}
  if(i>=2)return roster(r);
  roomScreen(r,p.name+' 已离开'+(r.players.length>1?'，场上席位已更新':'，可继续邀请好友'));
 }
 function interrupt(r,p){
  if(r.players.indexOf(p)>=2)return roster(r);
- if(r.phase==='room'&&!r.continuing){p.ready=false;return roster(r)}
+ if(opening(r)||(r.phase==='room'&&!r.continuing)){p.ready=false;return roster(r)}
  // The client owns the flight simulation. Never award an uncommitted shot.
  roomScreen(r,'连接中断，保留已结算比分。双方准备后从本次球权重新开球。',true);
 }
@@ -143,8 +200,12 @@ function enter(ws,m){
  }
  ws.room=r;ws.seat=p;p.ws=ws;
  send(ws,{type:'ticket',code:r.code,token:p.token,grace});
+ if(r.openingEnd&&connected(r)&&(Date.now()>=r.openingEnd||
+   (r.phase==='coin'&&r.faces.every(face=>face!==null)))){
+   return advanceOpening(r)
+ }
  roster(r);
- if(r.phase!=='room')watch(r,p);
+ if(r.phase==='live'||r.phase==='paused')watch(r,p);
 }
 wss.on('connection',(ws,req)=>{
  if(req.headers.origin&&!['http://','https://'].some(s=>req.headers.origin===s+req.headers.host))return ws.close();
@@ -178,8 +239,13 @@ wss.on('connection',(ws,req)=>{
    if(m.type==='pause'&&r.phase==='live'&&(m.turn===r.turn||m.turn===r.turn-1)){
      r.phase='paused';broadcast(r,{type:'pause'});roster(r);return;
    }
+   // Simultaneous choices commute. Confirmations must match the latest
+   // revision so neither player can approve an unseen change.
+   if(m.type==='pick'&&Number.isInteger(m.turn)&&m.turn>=r.pickStart&&m.turn<=r.turn)return pick(r,i,m.spot);
    if(m.turn!==r.turn)return;
    if(m.type==='ready')return ready(r,p,m);
+   if(m.type==='coin')return coin(r,i,m.face);
+   if(m.type==='cancel'&&opening(r))return roomScreen(r,p.name+' 已取消开局');
    if(m.type==='yield'&&r.phase==='room'&&r.players.length>2){
      r.players.push(...r.players.splice(i,1));return roomScreen(r,p.name+' 已让位，排到队尾');
    }

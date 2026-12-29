@@ -4,6 +4,7 @@
   "scripts": {
     "start": "node server.cjs",
     "test:courts": "node tools/courts.cjs",
+    "test:opening": "node tools/opening-server.cjs && node tools/opening.cjs",
     "test:campus": "node tools/campus.cjs",
     "test:champion": "node tools/rounds.cjs && node tools/champion.cjs",
     "test:rig": "node tools/clearance.cjs && node tools/surface.cjs && node tools/rig-qa.cjs && node tools/faces-qa.cjs && node tools/actions.cjs",

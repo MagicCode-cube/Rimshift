@@ -1,7 +1,7 @@
 // Three live clients. Fast-forward completed possessions through the normal
 // turn protocol, then exercise actual movement, skill and spectator rendering.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-const fs=require('node:fs'),server=require('../server.cjs'),ui=require('./room-ui.cjs');
+const fs=require('node:fs'),server=require('./first-seat.cjs'),ui=require('./room-ui.cjs');
 const errors=[],run=(p,s)=>p.evaluate(s=>window.qa(s),s);
 const wait=(p,s)=>p.waitForFunction(s=>window.qa(s),s,{timeout:12000});
 (async()=>{
@@ -26,7 +26,7 @@ const wait=(p,s)=>p.waitForFunction(s=>window.qa(s),s,{timeout:12000});
    const snap=(p,name)=>p.screenshot({path:'shots/champion-'+name+'.jpg',quality:94});
    const checkSpot=async()=>{
      const spots=await Promise.all(pages.map(p=>run(p,'coast.spot')));
-     assert.equal(new Set(spots).size,1);assert(spots[0]>=0&&spots[0]<4);return spots[0]
+     assert.equal(new Set(spots).size,1);assert(spots[0]>=0&&spots[0]<28);return spots[0]
    };
    await ui.start(a,b);await wait(c,'spectator.active');const first=await checkSpot();
    for(let i=0;i<7;i++){

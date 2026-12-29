@@ -23,7 +23,7 @@ const {pathToFileURL}=require('node:url');
    await p.click('[data-player="1"]');await p.click('#applyKit');
    await p.reload();await p.waitForFunction(()=>window.ready);
    assert.equal(await p.textContent('#opName'),'MIKA');
-   await p.click('#play');await screen('game');
+   await p.click('#play');await require('./room-ui.cjs').solo(p);await screen('game');
    assert.equal(await read('rival.skin'),1);await p.keyboard.press('Escape');
    const state=()=>read('[score,clock,mode,attack,me.x,me.z]');
    const before=await state();

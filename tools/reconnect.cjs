@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),{once}=require('node:events');
-const server=require('../server.cjs'),ui=require('./room-ui.cjs');
+const server=require('./first-seat.cjs'),ui=require('./room-ui.cjs');
 const errors=[];
 (async()=>{
  server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -12,7 +12,7 @@ const errors=[];
    p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(()=>{
      const WS=window.WebSocket;
-     window.WebSocket=class extends WS{constructor(...args){super(...args);window.connectionSocket=this}};
+     window.WebSocket=class extends WS{constructor(...args){super(...args);window.connectionSocket=this;this.addEventListener('message',e=>{if(typeof e.data==='string'){const m=JSON.parse(e.data);if(m.type==='round')window.ballTurn=m.turn}})}};
    });
    await p.goto(url);await p.waitForSelector('#profile[open]');
    await p.keyboard.press('Escape');assert(await p.isVisible('#profile'));
@@ -32,7 +32,7 @@ const errors=[];
  await a.waitForFunction(()=>document.querySelector('#cpu').nextSibling.textContent==='落日');
  assert.equal(await b.textContent('.playerName'),'落日');
  // Commit one possession, then make the original owner lose transport.
- await a.evaluate(()=>connectionSocket.send(JSON.stringify({type:'next',turn:1,points:2})));
+ await a.evaluate(()=>connectionSocket.send(JSON.stringify({type:'next',turn:window.ballTurn,points:2})));
  await b.waitForFunction(()=>document.querySelector('#cpu').textContent==='02');
  await a.context().setOffline(true);await a.evaluate(()=>connectionSocket.close());
  await b.waitForSelector('#club:visible');

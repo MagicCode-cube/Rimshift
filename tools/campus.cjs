@@ -27,8 +27,9 @@ process.chdir(path.join(__dirname,'..'));
    const result=await run(`(()=>{
      const tick=n=>{for(let i=0;i<n;i++){t+=1/120;update(1/120)}};
      const verify=(ok,msg)=>{if(!ok)throw new Error(msg)};
-     for(let k=0;k<4;k++){
+     for(let k=0;k<28;k++){
        coast.setSpot(k);
+       verify(free.home.number===Math.floor(k/2)+1&&free.home.frame.elements[10]===(k%2?-1:1),'court numbering '+k);
        verify(free.current.x===0&&free.current.z===0&&free.current.sign===1,'spawn '+k);
        verify(free.goals.length===28&&new Set(free.goals.map(g=>g.x+' '+g.z)).size===28,'sockets');
        for(const g of free.goals){
@@ -56,8 +57,8 @@ process.chdir(path.join(__dirname,'..'));
      }
      return [made,attempts,free.current.label]
    })()`);
-   assert.deepEqual(result,[28,28,'14 场 · 南篮']);console.log('Full-court traversal, 112 board transforms, live made / attempts',result);
-   await run('coast.setSpot(1);me.set(-6,0,6);yaw=.28;pitch=.28;lookWait=1;selectPracticeRim()');
+   assert.deepEqual(result,[28,28,'14 场 · 南篮']);console.log('Full-court traversal, 784 board transforms, live made / attempts',result);
+   await run('coast.setSpot(12);me.set(-6,0,6);yaw=.28;pitch=.28;lookWait=1;selectPracticeRim()');
    await snap('day');
    await p.keyboard.press('p');await p.click('#swapCourt');await p.click('[data-light=dusk]');
    await p.click('#resume');
@@ -89,7 +90,7 @@ process.chdir(path.join(__dirname,'..'));
    assert.deepEqual(await run('[free.goals.length,free.current===free.home,coast.dusk,made,attempts]'),[28,true,true,31,31]);
    await p.click('#resume');
    console.log('In-flight crossover, no forced camera turn, pause and map round trip OK');
-   await p.keyboard.press('p');await p.click('#back');await p.click('#play');
+   await p.keyboard.press('p');await p.click('#back');await p.click('#play');await require('./room-ui.cjs').solo(p);await require('./room-ui.cjs').half(p,27);
    assert.deepEqual(await run('[!!free,hoop.x,hoop.z,gear.hoop.rotation.y,out(V(7.51,0,0)),out(V(0,0,12.5))]'),[false,0,0,0,true,true]);
    assert.deepEqual(errors,[]);
    console.log('Time toggle and match boundary restoration OK')

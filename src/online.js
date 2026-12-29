@@ -135,16 +135,17 @@ function createOnline(onMessage,onExit,courts,settings){
      const row=document.createElement('div');
      if(p.id===room.champion)row.className='champion';
      const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;row.append(el);return el};
-     add('small',i<2?(i===room.owner?'先攻':'防守'):'候场 '+(i-1));
+     add('small',i<2?(room.continuing?(i===room.owner?'进攻':'防守'):'上场 '+(i+1)):'候场 '+(i-1));
      row.append(icon(p.avatar));add('strong',p.name+(p.id===self?'（你）':'')+(p.mic?' ♪':''));
      add('em',!p.online?'掉线 · 保留中':i>=2?'观战':p.ready?'已准备':'未准备').className=p.ready?'green':'';
      return row;
    }));
    const other=members[1-seat];
    $('#instruction').textContent=!playing?'你在候场第 '+(seat-1)+' 位。开赛后自动进入自由观战。':
-     !other?'把上方房间码分享给好友。双方准备后开赛。':
+     !other?'把上方房间码分享给好友。双方准备后掷币决定首攻。':
      !other.online?'等待 '+other.name+' 重新连接。超时后自动释放席位。':
-     me.ready?'已准备，等待 '+other.name+' 准备。':other.ready?other.name+' 已准备，点击下方按钮开赛。':'双方点击准备后开赛。胜者留场，败者排到队尾。';
+     me.ready?'已准备，等待 '+other.name+' 准备。':room.continuing?'双方准备后继续上局，保留比分和球权。':
+     (other.ready?other.name+' 已准备。':'')+'双方准备后掷币决定首攻'+(room.court==='baita'?'，再共同选择半场。':'。');
    $('#readyUp').hidden=!playing;$('#readyUp').textContent=me.ready?'取消准备':room.continuing?'准备续赛':'准备开赛';
    $('#yieldSeat').hidden=!playing||ids.length<3;
  }
@@ -153,7 +154,7 @@ function createOnline(onMessage,onExit,courts,settings){
    const me=room.members.find(p=>p.id===room.self);
    send('ready',{phase:room.phase,on:!me.ready});
  }
- $('#readyUp').onclick=ready;
+ $('#readyUp').onclick=()=>{effects.start();ready()};
  $('#yieldSeat').onclick=()=>send('yield');
  function leave(){
    $('#leaveNote').textContent=room?.phase!=='room'&&room?.ids.indexOf(room.self)<2?
@@ -254,7 +255,10 @@ function createOnline(onMessage,onExit,courts,settings){
              onMessage({type:'room'});$('#clubAudio').append($('#voicePanel'));
            }else $('#settings').before($('#voicePanel'));
          }
-         drawRoom();if(m.phase==='room')onMessage({type:'prepare'});return;
+         drawRoom();
+         if(m.phase==='room')onMessage({type:'prepare'});
+         else if(['coin','flip','pick'].includes(m.phase))onMessage({type:'opening'});
+         return;
        }
        case 'mic':
          room.members.find(p=>p.id===m.id).mic=m.on;
@@ -273,5 +277,5 @@ function createOnline(onMessage,onExit,courts,settings){
  $('#leave').onclick=()=>{close();onExit()};
  $('#create').onclick=()=>connect('create');
  $('#rooms').onsubmit=e=>{e.preventDefault();connect('join')};
- return {send,close,init,ready,leave,get avatar(){return profile?.avatar??0},get room(){return room},get active(){return !!room}};
+ return {send,close,init,ready,leave,get name(){return profile?.name||"你"},get avatar(){return profile?.avatar??0},get room(){return room},get active(){return !!room}};
 }

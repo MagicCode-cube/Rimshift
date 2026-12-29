@@ -32,7 +32,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
  const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
  const actors=[rival],point=V(),move=V(),focus=V(),axis=V(),impact=V(),grip=V();
  const call=$('#watchCall'),styles=['','高手上篮','指尖挑篮','低手上篮','凌空换手'];
- let tracks,owner,ids,score,yaw,pitch,paused,active=false,auto,cut,distance,clock=0;
+ let spotLabel,tracks,owner,ids,score,yaw,pitch,paused,active=false,auto,cut,distance,clock=0;
  let previous,shown,notice,life,priority,runs,paint,champion=-1;
  const rings=[0xd6ff44,0xff7953].map(color=>{
    const ring=new THREE.Mesh(new THREE.RingGeometry(.46,.49,48),new THREE.MeshBasicMaterial({
@@ -51,7 +51,8 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
  function setChampion(room){
    champion=room.ids.slice(0,2).indexOf(room.champion)
  }
- function enter(m,room){
+ function enter(m,room,site){
+   spotLabel=site;
    if(!active){reset();auto=true;cut=true}
    if(!actors[1]){
      actors.push(createAthlete(true));scene.add(actors[1].root)
@@ -254,7 +255,7 @@ function createSpectator({scene,camera,rival,ball,blob,hud,down,pref,trail,ink,F
    else ink.reset();
    $('#clock').textContent=String(Math.max(0,Math.ceil(h[7]))).padStart(2,'0');
    for(let i=0;i<2;i++)$(i?'#cpu':'#you').textContent=String(score[i]+(i===owner?h[20]:0)).padStart(2,'0');
-   $('#target').textContent=paused?'场上暂停':(ids[owner]+' 进攻　·　先得 11 分');
+   $('#target').textContent=paused?'场上暂停':(ids[owner]+' 进攻　·　'+(spotLabel||'先得 11 分'));
    $('#pauseHint').textContent=document.pointerLockElement?'ESC　观战菜单':'点击球场控制镜头';
  }
  return {enter,leave,look,reset,draw,setChampion,get active(){return active},get paused(){return paused},

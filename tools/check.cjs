@@ -13,7 +13,7 @@ const {pathToFileURL}=require('url'),path=require('path');
  const shot=async n=>{await page.waitForTimeout(500);await page.screenshot({path:'shots/'+n+'.jpg',quality:92,timeout:30000})};
  await shot('menu');
  if(process.argv[2]==='menu')return;
- await page.click('#play');await shot('court');
+ await page.click('#play');await require('./room-ui.cjs').solo(page);await shot('court');
  await page.mouse.down();await shot('shoot');await page.mouse.up();
  await page.waitForTimeout(1400);await shot('next')
  }finally{await b.close()}

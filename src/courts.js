@@ -38,16 +38,17 @@ window.createCourts=function(scene,onChange){
    $('#lobbyCourt').textContent=entry.name+(campus?' '+clock:'')+'　⇄'
  }
  function drawSpot(){
-   lastSpot=lastSpot<0?Math.floor(Math.random()*4):(lastSpot+1+Math.floor(Math.random()*3))%4;
+   lastSpot=lastSpot<0?Math.floor(Math.random()*28):(lastSpot+1+Math.floor(Math.random()*27))%28;
    return lastSpot
  }
  function setSpot(index){
-   if(id!=='baita'||!Number.isInteger(index)||index< -1||index>3||active.spot===index)return;
+   if(id!=='baita'||!Number.isInteger(index)||index< -1||index>27||active.spot===index)return;
    active.setSpot(index);
-   onChange(id,index>=2?-1:1)
+   onChange(id,index%2===1?-1:1)
  }
- function beginMatch(){
-   localSpot=id==='baita'?drawSpot():-1;
+ function beginMatch(selection=-1){
+   localSpot=id!=='baita'?-1:selection<0?drawSpot():selection;
+   if(localSpot>=0)lastSpot=localSpot;
    setSpot(localSpot)
  }
  function use(value,index=-1,night=preferredDusk){
@@ -67,7 +68,7 @@ window.createCourts=function(scene,onChange){
    for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.court===id));
    if(id==='baita')active.setSpot(index);
    lighting(night);
-   onChange(id,active.spot>=2?-1:1)
+   onChange(id,active.spot%2===1?-1:1)
  }
  for(const s of ['#chooseMap','#swapCourt','#lobbyCourt'])$(s).onclick=()=>{
    dialog.dataset.inMatch=String(s==='#swapCourt');

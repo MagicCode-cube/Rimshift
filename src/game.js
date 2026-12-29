@@ -71,7 +71,7 @@ const coast=createCourts(scene,(id,orientation=1)=>{
  if(mode!=='menu'){
    if(out(me))limit(me);
    if(out(ai))limit(ai)
-   if(training)scoreUI()
+   scoreUI()
  }
  key.color.setHex(id==='bay'?0xffddaa:0xfff3d9);
  key.position.set(id==='bay'?1:-orientation,1,campus?.4*orientation:-1)
@@ -96,7 +96,7 @@ function syncHands(){
    nextShadow=0
  }
  if(campus){
-   const s=coast.spot>=2?-1:1;
+   const s=coast.spot%2===1?-1:1;
    toEye.copy(camera.quaternion).invert();
    key.position.set(-s,dusk?.36:.82,s*(dusk?.54:.44)).applyQuaternion(toEye);
    fill.position.set(s*.8,.92,-s*.55).applyQuaternion(toEye)
@@ -150,6 +150,7 @@ const locker=createLocker(id=>{
  if(!net.active){rival.setSkin(id);scoreUI()}
 });
 const net=createOnline(receive,()=>{ $('#prefs').hidden=true;home() },coast,settings);
+const opening=createOpening(net,coast,locker,(spot,first)=>start(false,spot,first),home);
 let remoteFinish=0,remoteFake=0,remoteYaw=0,remoteFacing=0,nextSent=false,lastPacket=0,outcome=0;
 // Defensive timers count down in seconds. Only the ball handler resolves contact.
 let reach=0,remoteReach=0,raised=0,remoteRaised=0,lunge=0,remoteLunge=0;
@@ -164,6 +165,12 @@ function receive(m){
    hud.classList.toggle('vsChampion',!!room.champion&&room.ids[1-room.ids.indexOf(room.self)]===room.champion);
    return
  }
+ if(m.type==='opening'){
+   screen='opening';mode='menu';leaveCourt();spectator.leave();
+   menu.hidden=hud.hidden=overlay.hidden=$('#prefs').hidden=$('#rotation').hidden=true;
+   opening.room(net.room);return
+ }
+ if(['watch','round','room','done'].includes(m.type))opening.close();
  if(m.type==='watch'||m.type==='round'||m.type==='done')$('#rotation').hidden=true;
  if(spectator.active){
    if(m.type==='state')return spectator.state(m);
@@ -176,7 +183,7 @@ function receive(m){
      foot.visible=ring.visible=false;burstMesh.visible=false;
      $('#prefs').hidden=true;resume()
    }
-   spectator.enter(m,net.room);
+   spectator.enter(m,net.room,coast.practice?.home.label);
    break;
  case 'prepare':{
    const r=net.room;
@@ -259,13 +266,18 @@ function scoreUI(){
  const [left,right]=all('.playerName');
  left.textContent=training?'命中':room?room.names[room.self]:'你';
  right.textContent=training?'出手':room?room.names[room.ids.find(id=>id!==room.self)]:coastRoster[locker.id].name;
- $('#target').textContent=training?(free?free.current.label:'自由练习')+'　/　命中率 '+(attempts?Math.round(made/attempts*100):0)+'%':'先得 11 分'}
-function start(probe){
- coast.beginMatch();
+ $('#target').textContent=training?(free?free.current.label:'自由练习')+'　/　命中率 '+(attempts?Math.round(made/attempts*100):0)+'%':(coast.id==='baita'?coast.practice.home.label+'　/　':'')+'先得 11 分'}
+function duel(){
+ screen='opening';mode='menu';leaveCourt();menu.hidden=overlay.hidden=hud.hidden=true;
+ opening.solo()
+}
+function start(probe,selection,first=true){
+ opening.close();
+ coast.beginMatch(selection);
  free=probe?coast.practice:null;
  if(free){free.target(free.home);placeRim(free.home)}
  blocks=possessions=deepDrought=0;lastDeep=false;
- training=probe;score=[0,0];made=attempts=stops=repeats=preSide=0;energy=3;reset(true,true);resume()}
+ training=probe;score=[0,0];made=attempts=stops=repeats=preSide=0;energy=3;reset(first,true);resume()}
 function reset(off,first=false){
  const roaming=free&&!first;
  const previousLook=lookWait;
@@ -343,6 +355,7 @@ function panel(name,remote=false){
  if(helping)handbook.open();
 }
 function home(){
+ opening.close();
  hud.classList.remove('vsChampion');
  if(free){free.target(free.home);free=null;placeRim()}
  training=false;
@@ -351,13 +364,13 @@ function home(){
  ink.reset();trail?.reset();freeze=0;runLines.getAnimations().forEach(x=>x.cancel());
  menu.hidden=false;hud.hidden=overlay.hidden=true;flash('transparent',0)
 }
-$('#play').onclick=()=>start(false);$('#practice').onclick=()=>start(true);$('#help').onclick=()=>panel('help');
+$('#play').onclick=duel;$('#practice').onclick=()=>start(true);$('#help').onclick=()=>panel('help');
 $('#resume').onclick=()=>{
  if(spectator.active)return resume();
  if(net.active){
    net.ready();return
  }
- screen==='help'?home():screen==='done'?start(false):resume()
+ screen==='help'?home():screen==='done'?duel():resume()
 };
 $('#back').onclick=()=>{
  if(net.active)net.leave();
@@ -429,7 +442,7 @@ function releaseInput(input){
 }
 addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return;
- if(e.code==='Escape'){if(screen==='game')panel('pause');else if(screen==='help')home();return}
+ if(e.code==='Escape'){if(screen==='opening')opening.exit();else if(screen==='game')panel('pause');else if(screen==='help')home();return}
  if(screen==='help'){handbook.key(e);return}
  if(screen!=='game'||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
@@ -1112,6 +1125,7 @@ function cover(dt){
 function glidingTrail(){return layup?.style==='glide'&&elapsed<.08?1:dash}
 let previousScreen='',pausedWidth=0,pausedHeight=0,previousQuality;
 function frame(now){
+ if(screen==='opening'){last=now;requestAnimationFrame(frame);return}
  if(locker.active){last=now;locker.draw(now);requestAnimationFrame(frame);return}
  // An idle menu and a paused match do not need a full-rate 3D redraw.
  // Keep the entire match loop (including local input) at the display rate.

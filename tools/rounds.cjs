@@ -1,7 +1,13 @@
 'use strict';
 const assert=require('node:assert/strict'),{once}=require('node:events'),{WebSocket}=require('ws');
 process.env.RIMSHIFT_GRACE_MS='600';
+// Deterministic first possession for tie-break fixtures only.
+const crypto=require('node:crypto'),draw=crypto.randomInt;
+crypto.randomInt=(...args)=>args.length===1&&args[0]===2?0:draw(...args);
 const server=require('../server.cjs');
+crypto.randomInt=draw;
+const timer=global.setTimeout;
+global.setTimeout=(fn,ms,...args)=>timer(fn,ms===4000?12:ms,...args);
 const sockets=[];
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(check,label){
@@ -23,6 +29,18 @@ async function connect(m){
 }
 const ids=p=>p.rosterMsg.members.map(m=>m.id);
 const ready=p=>p.emitGame('ready',{phase:'room',on:true});
+async function open(a,b){
+ const both=phase=>[a,b].every(p=>p.rosterMsg.phase===phase);
+ await until(()=>both('coin'),'coin');
+ a.emitGame('coin',{face:0});b.emitGame('coin',{face:1});
+ if(a.rosterMsg.court==='baita'){
+   await until(()=>both('pick'),'pick');
+   for(const p of [a,b])p.emitGame('pick',{spot:-1});
+   await until(()=>[a,b].every(p=>p.rosterMsg.picks.every(v=>v===-1)),'random');
+   for(const p of [a,b])p.emitGame('ready',{phase:'pick',on:true})
+ }
+ await until(()=>both('live')&&[a,b].every(p=>p.turn===p.rosterMsg.turn+1),'start')
+}
 (async()=>{
  server.listen(0,'127.0.0.1');await once(server,'listening');
  try{
@@ -42,18 +60,20 @@ const ready=p=>p.emitGame('ready',{phase:'room',on:true});
    assert.equal(first.rosterMsg.phase,'room');
    assert(!first.rosterMsg.members[2].ready);
    ready(second);
-   await until(()=>seats.every(p=>p.turn===turn+1),'start');
+   await open(first,second);
+   const initial=first.turn;
+   await until(()=>seats.every(p=>p.turn===initial),'start');
    let winner=game%2;
    for(let n=0;n<7+winner;n++){
      seats[n%2].emitGame('next',{points:n%2===winner?3:0});
-     await until(()=>seats.every(p=>p.turn===turn+n+2),'possession');
+     await until(()=>seats.every(p=>p.turn===initial+n+1),'possession');
    }
    seats.push(...seats.splice(1-winner,1));
    assert(seats.every(p=>p.rosterMsg.phase==='room'&&p.rosterMsg.members.every(m=>!m.ready)));
  }
  console.log('12 consecutive six-seat rounds, alternating winners, spectator and stale readiness rejected');
  let [x,y,z]=seats;
- ready(x);ready(y);await until(()=>z.rosterMsg.phase==='live','playing');
+ ready(x);ready(y);await open(x,y);await until(()=>z.rosterMsg.phase==='live','playing');
  const current=x.turn;
  assert((await recover(x)).busyMsg);assert.equal(x.rosterMsg.phase,'live');
  z.terminate();await until(()=>!x.rosterMsg.members[2].online,'spectator offline');
@@ -84,10 +104,9 @@ const ready=p=>p.emitGame('ready',{phase:'room',on:true});
    async function play(winner,loserPoints,stop,style){
      const [first,second]=ids(a).map(id=>id===a.rosterMsg.self?a:b);
      ready(first);ready(second);
-     const initial=first.turn;
-     await until(()=>first.turn===initial+1&&second.turn===initial+1,'start match');
+     await open(first,second);
      const spot=first.rosterMsg.spot;
-     assert(spot>=0&&spot<=3&&spot!==lastSpot);lastSpot=spot;
+     assert(spot>=0&&spot<=27&&spot!==lastSpot);lastSpot=spot;
      let baskets=0;
      for(let k=0;baskets<4;k++){
        const p=k%2?second:first,turn=p.turn;
@@ -122,5 +141,5 @@ const ready=p=>p.emitGame('ready',{phase:'room',on:true});
  }
  for(const reason of ['points','defense','style','tie'])await series(reason);
  console.log('Site rotation, deduplication, all standings tie breaks and crown transfer OK');
- }finally{for(const p of sockets)p.terminate();server.close()}
+ }finally{global.setTimeout=timer;for(const p of sockets)p.terminate();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

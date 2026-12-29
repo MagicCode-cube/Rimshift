@@ -26,7 +26,7 @@ process.chdir(path.join(__dirname,'..'));
    }
    await shot('menu','frame(10)');
    assert.equal(await run('coast.id'),court);
-   await page.click('#play');
+   await page.click('#play');await require('./room-ui.cjs').solo(page);if(court==='baita')await require('./room-ui.cjs').half(page,0);
    await shot('game','intro=0;t=3.45;frame(16)');
    console.log(await run('({actor:rival.skin,textures:renderer.info.memory.textures})'));
    await run("home();menu.hidden=true;ball.visible=blob.visible=rival.root.visible=foot.visible=false;camera.fov=65;camera.updateProjectionMatrix()");
@@ -90,9 +90,9 @@ process.chdir(path.join(__dirname,'..'));
      }
    }
    if(court==='baita'){
-     for(let i=0;i<4;i++){
-       await shot('spot-'+i,`coast.setSpot(${i});camera.fov=65;camera.updateProjectionMatrix();camera.position.set(-2.2,1.72,8);camera.lookAt(0,2.4,0);coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
-       assert.equal(await run('coast.spot'),i)
+     for(const [i,spot] of [0,12,15,27].entries()){
+       await shot('spot-'+i,`coast.setSpot(${spot});camera.fov=65;camera.updateProjectionMatrix();camera.position.set(-2.2,1.72,8);camera.lookAt(0,2.4,0);coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
+       assert.equal(await run('coast.spot'),spot)
      }
    }
    assert.deepEqual(errors,[]);

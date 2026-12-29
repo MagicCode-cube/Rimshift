@@ -1,6 +1,6 @@
 const ui=require('./room-ui.cjs');
 const {chromium}=require(process.env.PW_PATH||'playwright');
-const assert=require('node:assert/strict'),server=require('../server.cjs');
+const assert=require('node:assert/strict'),server=require('./first-seat.cjs');
 const errors=[];
 const court=process.argv[2]==='baita'?'baita':process.env.NET_JITTER?'vale':'bay';
 (async()=>{

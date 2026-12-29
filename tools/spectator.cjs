@@ -1,13 +1,13 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {once}=require('node:events'),{WebSocket}=require('ws');
-const server=require('../server.cjs'),ui=require('./room-ui.cjs'),sockets=[],errors=[];
+const server=require('./first-seat.cjs'),ui=require('./room-ui.cjs'),sockets=[],errors=[];
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function seat(type,name,code){
  const ws=new WebSocket('ws://127.0.0.1:'+server.address().port+'/match');
  sockets.push(ws);
  ws.on('message',raw=>{
-   const m=JSON.parse(raw);if(m.type==='ticket')ws.code=m.code;
+   const m=JSON.parse(raw);if(m.type==='roster'&&m.phase==='coin'&&m.faces[sockets.indexOf(ws)]==null)ws.send(JSON.stringify({type:'coin',turn:m.turn,face:sockets.indexOf(ws)}));if(m.type==='ticket')ws.code=m.code;
    if(m.type==='roster'||m.type==='round')ws.turn=m.turn;
  });
  ws.emitGame=(type,payload)=>ws.send(JSON.stringify({type,turn:ws.turn,...payload}));

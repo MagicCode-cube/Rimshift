@@ -12,7 +12,7 @@ const server=require('../server.cjs'),ui=require('./room-ui.cjs');
    await p.goto('http://127.0.0.1:'+server.address().port);
    await ui.profile(p,'落日');
    for(const [mode,button] of [['practice','back'],['play','back'],['done','back'],['help','resume'],['online','leave']]){
-     await p.click(mode==='done'?'#play':'#'+mode);
+     await p.click(mode==='done'?'#play':'#'+mode);if(mode==='done'||mode==='play')await ui.solo(p);
      if(mode==='done')await p.evaluate(()=>window.endGame());
      else if(button==='back')await p.keyboard.press('Escape');
      await p.click('#'+button);
@@ -27,7 +27,7 @@ const server=require('../server.cjs'),ui=require('./room-ui.cjs');
    await ui.profile(p,'海湾');
    await p.evaluate(()=>{document.querySelector('#view').requestPointerLock=()=>Promise.reject(Error('lock denied'))});
    for(const mode of ['play','practice','play','practice']){
-     await p.click('#'+mode);
+     await p.click('#'+mode);if(mode==='play')await ui.solo(p);
      await p.keyboard.down('Space');await p.keyboard.press('p');await p.keyboard.up('Space');
      await p.click('#settings .comfort');await p.keyboard.press('Escape');
      assert(await p.isHidden('#prefs'));await p.click('#resume');

@@ -126,9 +126,9 @@ window.buildBaita=function(world){
    pose.updateMatrix();const frame=pose.matrix.clone();
    facing.push(frame);banks[(z<0?0:2)+(side<0?0:1)].push(frame)
  }
- // Site indices are shared by solo play and the room server. North-west,
- // north-east, south-west, south-east. The fifth frame is preview only.
- const sites=[banks[0][0],banks[0][6],banks[3][0],banks[3][6],banks[0][3]];
+ // Room and offline selections count the courts row by row. Even spots
+ // use the north basket, odd spots use the south. Preview stays on court 04.
+ const sites=banks.flatMap((row,bank)=>bank%2?[]:row.flatMap((north,i)=>[north,banks[bank+1][i]]));
  const batches=[];
  function repeat(g,m,name,shadow=true){
    // Cull by baseline, so looking at the school does not also submit every
@@ -323,7 +323,7 @@ window.buildBaita=function(world){
  let spot;
  function setSpot(index){
    if(spot===index)return;
-   const rim=sites[index<0?4:index];
+   const rim=sites[index<0?6:index];
    if(!rim)return;
    spot=index;
    const sign=rim.elements[10];

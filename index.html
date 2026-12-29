@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>落日球场 / RIMSHIFT</title><link rel="stylesheet" href="style.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>落日球场 / RIMSHIFT</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="open-coin.css"><link rel="stylesheet" href="open-court.css"><link rel="stylesheet" href="opening.css"></head>
 <body>
 <div id="boot"><div><div class="eyebrow"><i></i> SUNSET CLUB　/　02</div><h1>RIM<span>SHIFT</span></h1><div class="loader"></div></div></div>
 <canvas id="view"></canvas>
@@ -186,6 +187,11 @@
  <div class="prefFoot"><button id="default">↺　恢复本页默认</button><span id="saveHint" role="status"></span><div class="actions"><button id="apply" class="main">完成　↗</button></div></div>
 </section>
 </div>
+<section id="opening" hidden aria-label="赛前选择">
+ <div id="coinStage" hidden></div><div id="courtStage" hidden></div>
+ <button id="openingExit" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg><span>返回</span></button>
+ <div id="openingWait" role="status" hidden></div>
+</section>
 <div id="error" hidden>未能启动 3D 球场。请使用开启硬件加速的新版 Edge 或 Chrome 浏览器。</div>
 <script src="src/day-bank.js"></script><script src="src/vale-atlas.js"></script><script src="src/vale-materials.js"></script><script src="src/vale-air.js"></script><script src="src/vale-hills.js"></script><script src="src/vale-farm.js"></script><script src="src/vale-fence.js"></script><script src="src/vale.js"></script>
 <script src="src/baita-batch.js"></script><script src="src/baita-surface.js"></script><script src="src/baita-north.js"></script><script src="src/baita-academic.js"></script>
@@ -195,7 +201,7 @@
 <script src="src/baita-practice.js"></script>
 <script src="src/baita.js"></script><script src="src/courts.js"></script>
 <script src="src/crown.js"></script><script src="src/spectator-fx.js"></script>
-<script src="vendor/three.min.js"></script><script src="src/roster.js"></script><script src="src/cloud-bank.js"></script><script src="src/atmosphere.js"></script><script src="src/sideline.js"></script><script src="src/harbour.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/faces.js"></script><script src="src/rival.js"></script><script src="src/athlete.js"></script><script src="src/sound.js"></script><script src="src/bindings.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/playback.js"></script><script src="src/spectator.js"></script><script src="src/locker.js"></script><script src="src/game.js"></script>
+<script src="vendor/three.min.js"></script><script src="src/roster.js"></script><script src="src/cloud-bank.js"></script><script src="src/atmosphere.js"></script><script src="src/sideline.js"></script><script src="src/harbour.js"></script><script src="src/coast.js"></script><script src="src/gear.js"></script><script src="src/hands.js"></script><script src="src/faces.js"></script><script src="src/rival.js"></script><script src="src/athlete.js"></script><script src="src/sound.js"></script><script src="src/bindings.js"></script><script src="src/comfort.js"></script><script src="src/ink.js"></script><script src="src/trail.js"></script><script src="src/voice.js"></script><script src="src/online.js"></script><script src="src/guide.js"></script><script src="src/playback.js"></script><script src="src/spectator.js"></script><script src="src/locker.js"></script><script src="src/open-coin.js"></script><script src="src/open-court.js"></script><script src="src/opening.js"></script><script src="src/game.js"></script>
 </body></html>
 
 
