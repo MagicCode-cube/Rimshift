@@ -61,7 +61,7 @@ window.buildBaitaFlag=function(T,district,B){
         amplitude*(.20*Math.sin(8.9*u+1.14*v)+.074*Math.sin(13*u-2.9*v)));
   }
   flag.computeVertexNormals();
-  const cloth=new T.Mesh(flag,new T.MeshLambertMaterial({map,side:T.DoubleSide}));
+  const cloth=new T.Mesh(flag,new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.93}));
   cloth.name='足球场 · 中央旗杆';
   cloth.position.set(ox+x*Math.cos(turn)+z*Math.sin(turn),level+17.69,oz-x*Math.sin(turn)+z*Math.cos(turn));
   cloth.rotation.y=turn+Math.PI/2;district.add(cloth);

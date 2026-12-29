@@ -8,7 +8,7 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
    decoded.push(img.decode().then(()=>{map.image=img;map.needsUpdate=true}));
    return map
  }
- const atlas=foliageOnly?null:image(valeAtlas.surface),leaves=image(valeAtlas.leaves);
+ const atlas=foliageOnly?null:image(valeAtlas.surface),leaves=foliageOnly?baitaBoughs(T):image(valeAtlas.leaves);
  leaves.colorSpace=T.SRGBColorSpace;
  const occlusion=document.createElement('canvas');
  occlusion.width=occlusion.height=foliageOnly?1:1536;
@@ -83,10 +83,10 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
      const i=(a-.5)*w,j=(b-.5)*h,A=i*u-j*v,B=j*u+i*v;
      pos.push(x+C*A+S*B*sin(lean),y+B*cos(lean),z-S*A+C*B*sin(lean));
      uv.push((slot%2+.01+.98*a)/2,(1-Math.floor(slot/2)+.01+.98*b)/2);
-     const k=shade*(slot<2?.53+b*.78:.77+b*.42);
+     const k=shade*(foliageOnly?.44+b*.98:slot<2?.53+b*.78:.77+b*.42);
      col.push(color.r*k,color.g*k,color.b*k);
      if(foliageOnly)exposure.push(sun+.28*(B/h));
-     motion.push(b*(slot===2?.042:slot===3?.036:.077))
+     motion.push(b*(slot===2?.042:slot===3?.036:foliageOnly?Math.min(.046,w*.024):.077))
    }
    idx.push(n,n+1,n+2,n,n+2,n+3)
  }
@@ -98,7 +98,8 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
    geo.setAttribute('wind',new T.Float32BufferAttribute(motion,1));
    if(foliageOnly)geo.setAttribute('exposure',new T.Float32BufferAttribute(exposure,1));
    geo.setIndex(idx);
-   const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:leaves,alphaTest:.39,alphaToCoverage:true});
+   const Leaf=foliageOnly?T.MeshLambertMaterial:T.MeshBasicMaterial;
+   const m=new Leaf({vertexColors:true,side:T.DoubleSide,map:leaves,alphaTest:foliageOnly?.29:.39,alphaToCoverage:true});
    m.customProgramCacheKey=()=>foliageOnly?'baita-canopy':'vale-canopy';
    m.onBeforeCompile=s=>{
      s.uniforms.clock=clock;
@@ -110,6 +111,16 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
      `)
      if(foliageOnly){
        s.uniforms.evening=evening;
+       s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);');
+       // The three cards at a tip represent a volume. Use their shared
+       // exposure and the sun's actual occlusion, never a flat card normal.
+       s.fragmentShader=s.fragmentShader.replace('#include <shadowmap_pars_fragment>',
+         '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
+         .replace('#include <opaque_fragment>',`
+           float access=getShadowMask();
+           outgoingLight=diffuseColor.rgb*mix(vec3(.37,.48,.66),vec3(1.19,1.17,1.05),access);
+           #include <opaque_fragment>
+         `);
        s.vertexShader='attribute float exposure; uniform float evening;\n'+s.vertexShader.replace('#include <color_vertex>',`
          #include <color_vertex>
          vec3 ray=normalize(vec3(-1.,mix(.82,.36,evening),mix(.44,.54,evening)));
@@ -117,13 +128,15 @@ window.valeMaterials=function(T,mesh,clock,foliageOnly=false){
          float through=max(dot(sight,normalize((modelMatrix*vec4(position,1.)).xyz-cameraPosition)),0.);
          through=through*through*through;
          float direct=smoothstep(.03,1.,exposure);
-         vec3 shade=mix(vec3(.48,.62,.97),vec3(.39,.39,.70),evening);
-         vec3 lit=mix(vec3(1.38,1.06,.77),vec3(1.47,.74,.45),evening);
-         vColor.rgb*=mix(shade,lit,direct)+through*vec3(.68,.32,.073);
+         vec3 shade=mix(vec3(.53,.67,.95),vec3(.39,.39,.70),evening);
+         vec3 lit=mix(vec3(1.35,1.08,.81),vec3(1.47,.74,.45),evening);
+         vColor.rgb*=mix(shade,lit,direct)+through*vec3(.69,.43,.115)*(.38+.84*direct);
        `);
        s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
          #include <color_fragment>
-         diffuseColor.rgb+=vec3(.002,.005,.009);
+         float green=dot(diffuseColor.rgb,vec3(.22,.68,.10));
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(green),.16);
+         diffuseColor.rgb+=vec3(.004,.006,.008);
        `)
      }
    };

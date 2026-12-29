@@ -1,6 +1,6 @@
 // The school film at 02:26 and 02:28 shows the open entrances, short
 // hedges and dark green mesh. Positions along each run are photo estimates.
-window.buildBaitaBorder=function(T,district,B){
+window.buildBaitaBorder=function(T,district,B,leaves){
  const rail=B.batch('家炳楼、鹤鸣楼前 / 绿网与树池');
  const green=0x145344,shade=0x184232;
  const pos=[],uv=[],indices=[],hedges=[];
@@ -79,14 +79,14 @@ window.buildBaitaBorder=function(T,district,B){
    rc.strokeStyle=i%3?'#361e121f':'#e6b48740';rc.lineWidth=random()*4;rc.stroke()
  }
  const rockMap=weather(rc,512,512);
- const rocks=new T.InstancedMesh(new T.CylinderGeometry(.91,1,1,11,12),new T.MeshPhongMaterial({
-   map:rockMap,bumpMap:rockMap,bumpScale:.012,shininess:3,specular:0x101010
+ const rocks=new T.InstancedMesh(new T.CylinderGeometry(.91,1,1,26,18),new T.MeshStandardMaterial({
+   map:rockMap,bumpMap:rockMap,bumpScale:.022,roughness:.88
  }),8);
  const verts=rocks.geometry.attributes.position;
  for(let i=0;i<verts.count;i++){
    const x=verts.getX(i),z=verts.getZ(i),y=verts.getY(i),angle=Math.atan2(z,x);
    const top=Math.max(0,y*12-5);
-   const r=1+.054*Math.sin(angle*5)+.028*Math.cos(23*y+3*angle)-top*(.085+.035*Math.sin(7*angle));
+   const r=1+.068*Math.sin(angle*5)+.047*Math.cos(23*y+3*angle)+.024*Math.sin(12*angle-y*28)-top*(.12+.053*Math.sin(7*angle));
    verts.setXYZ(i,x*r,y+top*(x*.026+.013*Math.sin(5*angle)),z*r)
  }
  rocks.geometry.computeVertexNormals();
@@ -118,21 +118,22 @@ window.buildBaitaBorder=function(T,district,B){
    ink.fillRect(random()*2048,0,random()*7,random()**3*330)
  }
  const glyphs=weather(ink,2048,416);
- const inscription=new T.Mesh(new T.PlaneGeometry(8.04,1.62),new T.MeshLambertMaterial({map:glyphs}));
- inscription.position.set(16,1.39,37.218);inscription.rotation.y=Math.PI;
+ const inscription=new T.Mesh(new T.PlaneGeometry(8.04,1.62),new T.MeshStandardMaterial({map:glyphs,roughness:.7,bumpMap:glyphs,bumpScale:-.005}));
+ inscription.position.set(16,1.39,37.196);inscription.rotation.y=Math.PI;
  inscription.receiveShadow=true;district.add(inscription);
 
  // Mip-filter the wire coverage instead of using many thousands of thin
  // line segments. This keeps the fence stable in distant first-person views.
- const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
- const c=canvas.getContext('2d');c.strokeStyle='#16523f';c.lineWidth=1.35;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+ const c=canvas.getContext('2d');c.scale(2,2);c.strokeStyle='#0f372f';c.lineWidth=1.44;
  c.beginPath();
  for(let i=-256;i<=256;i+=16){
    c.moveTo(i,0);c.lineTo(i+256,256);
    c.moveTo(i,256);c.lineTo(i+256,0)
  }
  c.stroke();
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ c.translate(-.25,-.25);c.strokeStyle='#52816f';c.lineWidth=.43;c.stroke();
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
  map.wrapS=map.wrapT=T.RepeatWrapping;
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -141,16 +142,20 @@ window.buildBaitaBorder=function(T,district,B){
  const m=new T.MeshLambertMaterial({map,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true});
  const fence=new T.Mesh(g,m);fence.name='场边 / 菱形铁丝网';fence.receiveShadow=true;district.add(fence);
 
- const shrubs=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial(),hedges.length);
- const p=new T.Object3D(),color=new T.Color();
+ // Alternating crowns over woody stems. Keep the bed's original clearances.
  hedges.forEach(([x,y,z],i)=>{
-   p.position.set(x,y+.04*Math.sin(i),z);
-   p.rotation.set(0,i*1.35,.17*Math.cos(i));
-   p.scale.set(.49,.29+.065*Math.sin(i*17),.47);
-   p.updateMatrix();shrubs.setMatrixAt(i,p.matrix);
-   shrubs.setColorAt(i,color.setHex([0x3f652f,0x4c7036,0x42612a,0x355f2b,0x467030][i%5]))
+   const top=.14+.061*Math.sin(i*.72)+.046*Math.sin(i*7.31);
+   const hex=[0x849e67,0x7d995a,0x90a66c,0x739369,0x8ca676][i%5];
+   for(let j=0;j<4;j++){
+     const a=i*1.61+j*2.39,b=y+top*.72+.057*Math.cos(a);
+     const u=x+.217*Math.cos(a),v=z+.216*Math.sin(a);
+     rail.beam(x,.144,z,u,b,v,.032,0x4d402b,'bark');
+     for(let k=0;k<3;k++){
+       leaves.spray(u,b,v,.668+.12*Math.sin(a+k),.45+top,a+k*1.04,.47*k-.38,.48*Math.sin(a),3,hex,.51+.233*Math.sin(a+k))
+     }
+   }
  });
- shrubs.name='场边 / 绿篱';shrubs.receiveShadow=shrubs.castShadow=true;district.add(shrubs);
+ leaves.finish();
 
  // The slim rectangular pole beside the west gate is visible in K25A1242229.
  // Its purpose and any lettering are unclear, so keep the panel unlit.
@@ -174,18 +179,28 @@ window.buildBaitaBorder=function(T,district,B){
    for(const s of [-1,1])rail.box(x+.26*s,.59,z,.064,.12,.17,0x278bcb,'metal')
  }
 
+ // Tapered, radiused wheelie-bin shells. Keep the two original footprints.
+ const shell=new T.RoundedBoxGeometry(.763,.852,.706,3,.043);
+ const shellPos=shell.getAttribute('position');
+ for(let i=0;i<shellPos.count;i++){
+   const k=.903+.192*shellPos.getY(i);
+   shellPos.setX(i,shellPos.getX(i)*k);shellPos.setZ(i,shellPos.getZ(i)*k)
+ }
+ shell.computeVertexNormals();
+ const shells=new T.InstancedMesh(shell,new T.MeshStandardMaterial({roughness:.71}),2);
+ shells.name='场边 / 翻盖桶身';shells.castShadow=shells.receiveShadow=true;district.add(shells);
  // Two flip-top bins inside the east fence. Front faces the court (-X).
  for(const z of [31,32.15]){
    const x=64.45,body=z===31?0x138057:0x107751,lip=0x189462,deep=0x0b583f;
    const box=(u,y,v,w,h,d,c,rx=0,rz=0)=>rail.box(x+u,y,z+v,w,h,d,c,'metal',rx,0,rz);
    const axle=(u,y,v,r,len,c)=>rail.cyl(x+u,y,z+v,r,len,c,'metal',Math.PI/2);
-   box(0,.539,0,.60,.85,.568,body);
+   shells.setMatrixAt(z===31?0:1,new T.Matrix4().makeTranslation(x,.54,z));
+   shells.setColorAt(z===31?0:1,new T.Color(body));
+   box(0,.911,0,.779,.022,.718,deep);
    for(const s of [-1,1]){
-     // Raked shell and raised reinforcing strips.
-     box(.306*s,.555,0,.075,.832,.605,body,0,-s*.079);
-     box(0,.555,.284*s,.66,.832,.069,body,s*.073);
-     box(-.345,.57,.254*s,.021,.735,.039,lip,0,.079);
-     box(.02,.57,.321*s,.085,.73,.021,lip,s*.073);
+     box(-.349,.57,.254*s,.017,.716,.03,body,0,.073);
+     box(.02,.57,.323*s,.055,.73,.023,body,s*.068);
+     box(-.369,.861,.228*s,.037,.14,.037,lip,0,.073);
      box(-.23,.094,.21*s,.126,.184,.073,deep);
      axle(.257,.131,.32*s,.13,.076,0x202c2b);
      axle(.257,.131,.36*s,.066,.016,0x667474);

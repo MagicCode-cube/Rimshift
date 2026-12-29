@@ -30,6 +30,8 @@ window.buildBaitaBlocks=function(B){
        const u=(i+.5-n*.5)*3.55;
        b.box(u,y,.08,i===4?1.13:2.33,1.56,.19,pane[(i*j+i)%7],'glass');
        b.box(u,y,.21,.097,1.57,.14,white);
+       b.box(u,y+.451,.217,i===4?1.13:2.33,.056,.091,white,'metal');
+       b.box(u,y-.811,.18,i===4?1.26:2.47,.087,.44,trim,'stone');
        if(i%3===0)b.box(u+1.27,y-.87,.31,.76,.53,.55,trim)
      }
      b.box(0,y-.92,.14,w,.14,.36,white)
@@ -58,6 +60,7 @@ window.buildBaitaBlocks=function(B){
        const k=i*41+j*7+type, y=1.81+j*3.07,tint=pane[(i*3+j*j+type)%7];
        const width=balcony?2.59:k%3?1.96:1.55;
        a.box(u,y,.116,width,1.59,.131,tint,'glass');
+       B.reveal(d,u,y,.183,width,1.59,white);
        d.box(u,y,.202,.069,1.63,.068,white);
        d.box(u,y+.451,.202,width,.058,.068,white);
        a.box(u,y-.857,.139,width+.27,.11,.44,trim);
@@ -92,10 +95,13 @@ window.buildBaitaBlocks=function(B){
    [-23,291,31,76,3.1],[-61,295,31,82,3.1],[-98,291,31,68,3.1],[-145,278,36,64,2.1],
    [-182,234,25,61,2.8],[-207,227,15,56,2.3],[-229,201,23,54,2.1]
  ]){
-   bank.box(x,h*.5-3,z,w,h+6,15,0xc2b8a8,'wall',0,ry);
+   const cladding=[0xc3b7a5,0xb6b8af,0xcbc8c0,0xafa8a4,0xbcb2a7][Math.abs(7*x+z)%5];
+   bank.box(x,h*.5-3,z,w,h+6,15,cladding,'wall',0,ry);
    bank.box(x,h+1.1,z,w*.67,2.15,10,0xb4a590,'wall',0,ry);
-   for(let i=1;i<h/3.2;i++)
+   for(let i=1;i<h/3.2;i++){
      bank.box(x+7.61*Math.sin(ry),i*3.2,z+7.61*Math.cos(ry),w-.9,1.52,.25,0x66696a,'glass',0,ry);
+     bank.box(x+7.76*Math.sin(ry),i*3.2-.84,z+7.76*Math.cos(ry),w-.55,.16,.59,cladding,'stone',0,ry)
+   }
    for(let j=-2;j<=2;j++){
      const u=w*.19*j;
      bank.box(x+7.8*Math.sin(ry)+u*Math.cos(ry),h*.5,z+7.8*Math.cos(ry)-u*Math.sin(ry),.81,h,.67,0xd9cbb9,'wall',0,ry)

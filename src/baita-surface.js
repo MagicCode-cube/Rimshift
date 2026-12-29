@@ -1,14 +1,14 @@
 // 北侧高位照片 AV4I5120 shows the cross aisles, six badminton courts,
 // and transverse volleyball courts. All paint is flush with the game plane.
-window.buildBaitaSurface=function(T,district){
+window.buildBaitaSurface=function(T,district,probe){
  const {PI:pi,sin,cos}=Math;
  let seed=762913;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const canvas=document.createElement('canvas');
- canvas.width=canvas.height=2048;
+ canvas.width=canvas.height=3072;
  const c=canvas.getContext('2d'),size=34;
  c.scale(canvas.width/size,canvas.height/size);
- const red='#b65d50',white='#f1eddb';
+ const red='#b76150',white='#eeeada';
  const fill=(x,z,w,d,color)=>{c.fillStyle=color;c.fillRect(x,z,w,d)};
  const line=(x,z,u,v)=>{c.beginPath();c.moveTo(x,z);c.lineTo(u,v);c.stroke()};
  const arc=(x,z,r,a,b)=>{c.beginPath();c.arc(x,z,r,a,b);c.stroke()};
@@ -18,7 +18,7 @@ window.buildBaitaSurface=function(T,district){
    c.strokeStyle=white;c.lineWidth=width;c.strokeRect(-w/2,-d/2,w,d);
  }
  fill(0,0,size,size,red);
- panel(8,15,15,28,'#639177',.055);
+ panel(8,15,15,28,'#618e77',.055);
  c.beginPath();c.arc(0,0,1.8,0,2*pi);c.fillStyle=red;c.fill();c.stroke();
  line(-7.5,0,7.5,0);
  const theta=Math.acos(6.6/6.75);
@@ -34,6 +34,20 @@ window.buildBaitaSurface=function(T,district){
      line(1.25*s,-.375,1.25*s,0);
      for(const z of [.175,1.025,1.875,2.725,3.575])line(2.45*s,z,2.58*s,z)
    }
+   // A narrow weathered paint edge, interrupted at the two pivot zones.
+   c.save();
+   c.strokeStyle='#59423630';c.lineWidth=.012;
+   for(const side of [-1,1]){
+     for(let j=0;j<93;j++){
+       const z=random()*5.72-1.57,x=side*(2.45+(random()-.5)*.068);
+       line(x,z,x+.006*side,z+.013+random()*.071)
+     }
+   }
+   for(let j=0;j<155;j++){
+     const a=theta+random()*(pi-2*theta);
+     arc(0,0,6.75+(random()-.5)*.069,a,a+.002+random()*.014)
+   }
+   c.restore();
    // Short translucent pivot scuffs around the block and the stripe.
    for(let i=0;i<420;i++){
      const a=random()*2*pi,r=random()**.6*2.35;
@@ -77,7 +91,7 @@ window.buildBaitaSurface=function(T,district){
  }
  fill(23.86,23.72,.28,.56,'#70423b');
  for(let i=0;i<9;i++)fill(23.88,23.75+i*.058,.24,.028,'#352f2d');
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=12;
  // R and A encode two independent axes of aggregate. G and B are
  // periodic value noise sampled at different scales across the whole site.
  const n=512,bytes=new Uint8Array(n*n*4);
@@ -98,35 +112,104 @@ window.buildBaitaSurface=function(T,district){
  const texture=new T.DataTexture(bytes,n,n);
  texture.wrapS=texture.wrapT=T.RepeatWrapping;
  texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;
- texture.generateMipmaps=true;texture.anisotropy=2;texture.needsUpdate=true;
- const material=new T.MeshStandardMaterial({map,roughness:.85});
+ texture.generateMipmaps=true;texture.anisotropy=4;texture.needsUpdate=true;
+ // Tile the physical wear field separately from the painted markings.
+ // One full period spans several baskets, avoiding mirrored shoe marks.
+ const damage=document.createElement('canvas');
+ damage.width=damage.height=2048;
+ const pen=damage.getContext('2d',{alpha:false});
+ pen.fillStyle='#808080';pen.fillRect(0,0,2048,2048);
+ pen.scale(80,80);pen.lineCap='round';
+ for(let i=0;i<580;i++){
+   const x=random()*25.6,z=random()*25.6,a=random()*2*pi;
+   pen.save();pen.translate(x,z);pen.rotate(a);
+   pen.strokeStyle=i%4?'#27231e4d':'#fff4d541';
+   pen.lineWidth=random()*.015+.006;
+   const r=.052+random()*.21;
+   for(let j=0;j<3;j++){
+     pen.beginPath();pen.arc(0,0,r+j*.018,0,.24+random()*.75);pen.stroke()
+   }
+   pen.restore()
+ }
+ for(let i=0;i<17;i++){
+   let x=1+random()*23,z=1+random()*23,a=random()*2*pi;
+   for(let j=0;j<29;j++){
+     const u=x+.061*cos(a),v=z+.061*sin(a);
+     pen.strokeStyle=j%4?'#201d1b75':'#39363137';
+     pen.lineWidth=.004+.012*random();
+     pen.beginPath();pen.moveTo(x,z);pen.lineTo(u,v);pen.stroke();
+     if(j%8===1){pen.beginPath();pen.moveTo(x,z);pen.lineTo(x+.1*cos(a+.8),z+.1*sin(a+.8));pen.stroke()}
+     a+=(random()-.5)*1.58;x=u;z=v
+   }
+ }
+ const wearMap=new T.CanvasTexture(damage);
+ wearMap.wrapS=wearMap.wrapT=T.RepeatWrapping;wearMap.anisotropy=6;
+ const material=new T.MeshStandardMaterial({map,roughness:.662});
  material.onBeforeCompile=shader=>{
-   shader.uniforms.aggregate={value:texture};
+   Object.assign(shader.uniforms,probe);
+   shader.uniforms.aggregate={value:texture};shader.uniforms.wearMap={value:wearMap};
    const vars='varying vec2 site;varying vec3 courtAxis;\n';
    shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n site=position.xz;courtAxis=modelViewMatrix[0].xyz;');
-   shader.fragmentShader=vars+'uniform sampler2D aggregate;\n'+shader.fragmentShader
+   shader.fragmentShader=vars+'uniform samplerCube campusMap;uniform float captureSign,probeReady;uniform sampler2D aggregate,wearMap;\n'+shader.fragmentShader
      .replace('#include <map_fragment>',`
        #include <map_fragment>
        vec3 coarse=texture2D(aggregate,site*.037).rgb-.5;
        vec4 fleck=texture2D(aggregate,site*.152).rgba-.5;
        vec4 detail=texture2D(aggregate,site*.389).rgba-.5;
+       vec4 bead=texture2D(aggregate,site*.813).rgba-.5;
+       float cuts=texture2D(wearMap,site/25.6).r-.502;
+       vec2 edge=min(site-vec2(-56.5,-44.),vec2(65.5,36.)-site);
+       // Diffuse sky blocked by the four facades, evaluated in site metres.
+       // The shorter wings taper out at their ends instead of casting an
+       // infinite band into the adjacent courts.
+       float walls=exp(-(site.x+73.)*.065)+exp(-(site.y+52.)*.084)
+         +exp(-(45.-site.y)*.081)*(1.-smoothstep(31.,46.,abs(site.x-27.)))
+         +.66*exp(-(75.-site.x)*.11);
+       float apron=1.-smoothstep(.0,.79,min(edge.x,edge.y)+.3*fleck.g);
+       // Individual rolled strips and shallow joints on the walkway only.
+       float splice=abs(fract(site.x*.25+.1)-.5)*4.;
+       float walkway=smoothstep(.10,.24,diffuseColor.r-diffuseColor.g);
+       float joint=walkway*(1.-smoothstep(.0,.018+fwidth(site.x),splice))*(1.-smoothstep(.015,.083,fwidth(site.x)));
        float wear=coarse.g+.52*coarse.b+.24*fleck.g+.21*detail.g+.14*detail.b;
        float patches=smoothstep(.31,.67,wear);
        float paint=smoothstep(.40,.74,min(diffuseColor.r,diffuseColor.g));
        float scuff=smoothstep(.33,.51,detail.g*.6+fleck.a*.48+fleck.b*.32);
-       diffuseColor.rgb*=1.+wear*.22+detail.r*.46+fleck.r*.21+coarse.r*.073+detail.b*.095;
+       float attrition=smoothstep(.15,.55,wear+fleck.b*.25);
+       float chip=smoothstep(.19,.42,detail.g*.6+detail.a*.53+fleck.b*.5);
+       diffuseColor.rgb*=1.+wear*.21+detail.r*.49+fleck.r*.25+coarse.r*.08+detail.b*.1+bead.r*.53;
+       float polish=smoothstep(.05,.46,wear+fleck.g*.27+fleck.a*.14);
+       float chalk=smoothstep(.26,.64,coarse.b*.51+fleck.b*.62+detail.b*.42+detail.a*.39);
+       diffuseColor.rgb*=1.+cuts*1.81-.17*joint-.29*apron;
+       diffuseColor.rgb+=vec3(.076,.062,.047)*chalk;
+       diffuseColor.rgb*=vec3(1.-.058*polish,1.-.067*polish,1.-.078*polish);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.19,.156),chip*(paint*.54+attrition*.41+apron*.33));
+       diffuseColor.rgb+=vec3(.032,.025,.02)*attrition;
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.113,.106,.099),patches*.39+paint*scuff*.34);
        diffuseColor.rgb+=vec3(.019,.018,.016)*smoothstep(.27,.47,detail.a);
      `).replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor+=.12*detail.r-.13*patches-.054*paint;
+       roughnessFactor+=.17*detail.r-.095*polish-.05*paint+.095*chip+.14*apron-.15*cuts+.09*chalk;
      `).replace('#include <normal_fragment_maps>',`
        #include <normal_fragment_maps>
        // Fine grit softens to an even rough surface at distance. Both
        // axes are tied to the court so fast dribbles never drag the glint.
-       vec2 slope=(detail.ra*.21+fleck.ra*.072)*(1.-smoothstep(3.,12.,length(vViewPosition)));
+       vec2 slope=(detail.ra*.32+fleck.ra*.115+bead.ra*.31+detail.gb*.047)*(1.-smoothstep(4.,15.,length(vViewPosition)));
        normal=normalize(normal+slope.x*courtAxis+slope.y*cross(courtAxis,normal));
+     `).replace('#include <aomap_fragment>',`
+       reflectedLight.indirectDiffuse*=1.-.43*clamp(walls,0.,1.);
+     `).replace('#include <opaque_fragment>',`
+       // Diffuse sky return on sealed rubber, strongest at grazing angles.
+       float edgeLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+       vec3 sky=vec3(.42,.55,.72);
+       if(probeReady>.5){
+         vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+         ray.xz*=captureSign;
+         sky=textureLod(campusMap,ray,5.25).rgb;
+       }
+       outgoingLight+=edgeLight*(.11-.09*roughnessFactor)*sky;
+       outgoingLight*=.92+.08*smoothstep(.0,1.8,min(edge.x,edge.y));
+       #include <opaque_fragment>
      `)
  };
 

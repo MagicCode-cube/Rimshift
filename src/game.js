@@ -7,6 +7,8 @@ let renderer;
 try{renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance'})}catch(e){$('#error').hidden=false;throw e}
 renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.025,220),foreground=new T.Scene(),eyes=new T.PerspectiveCamera(68,1,.015,8);
+const drawWorld=baitaLight(T,renderer);
+function renderWorld(){drawWorld(scene,camera,quality&&coast.id==='baita')}
 const ink=createInk($('#ink')),trail=window.createTrail?.(scene),projected=V();
 const gear=createGear(),rival=createAthlete(),hands=createHands(),ball=gear.makeBall(),held=gear.makeBall();
 scene.add(gear.hoop,rival.root,ball);foreground.add(hands.root,held);
@@ -52,8 +54,8 @@ function placeRim(g){
  gear.settleNet();
  nextShadow=0
 }
-const coast=createCourts(scene,(id,orientation=1)=>{
- nextShadow=0;gear.setCourt(id);
+const coast=createCourts(scene,(id,orientation=1,board)=>{
+ nextShadow=0;gear.setCourt(id,board);
  const campus=id==='baita';
  if(free&&mode!=='menu'&&!campus){
    // Preserve the local shot when switching to a single-court map on pause.
@@ -1161,7 +1163,7 @@ function frame(now){
    renderer.shadowMap.needsUpdate=true;
    nextShadow=now+(mode==='menu'?45:14.5)
  }
- renderer.clear();renderer.render(scene,camera);
+ renderWorld();
  if(mode!=='menu'&&!spectator.active){renderer.clearDepth();renderer.render(foreground,eyes)}
  window.ready=true;requestAnimationFrame(frame)
 }
@@ -1171,16 +1173,16 @@ async function warm(){
  reset(true,true);renderPlayers(.016);
  ring.visible=true;burst(ai);ball.visible=true;ball.position.set(0,2,4);
  for(let i=0;i<4;i++)trail?.update({dt:.016,t:i*.016,me,ai,ball:ball.position,air:true,attack:true,training:false,dash:.25,aiDash:0,speed:8,goal:false});
- renderer.clear();renderer.render(scene,camera);renderer.clearDepth();renderer.render(foreground,eyes);
+ renderWorld();renderer.clearDepth();renderer.render(foreground,eyes);
  const present=()=>new Promise(resolve=>requestAnimationFrame(resolve));
  hud.hidden=false;ui();$('#wipe').style.opacity=0;
  ink.hit('dash');ink.draw(.06,hoop,8);impact();flash('#0beb6f72');
  await present();await present();
  ink.hit('score');ink.draw(.3,V(),0);flash('#d8ff4560');goal=true;mode='flight';finish('命中  +3','完美出手');
  hud.classList.add('air');held.visible=false;
- renderer.clear();renderer.render(scene,camera);renderer.clearDepth();renderer.render(foreground,eyes);
+ renderWorld();renderer.clearDepth();renderer.render(foreground,eyes);
  await present();await present();
- home();runLines.getAnimations().forEach(x=>x.cancel());cover(0);renderer.clear();renderer.render(scene,camera);$('#boot').hidden=true;net.init()
+ home();runLines.getAnimations().forEach(x=>x.cancel());cover(0);renderWorld();$('#boot').hidden=true;net.init()
 }
 warm().then(()=>{
 requestAnimationFrame(frame);

@@ -44,7 +44,7 @@ window.createCourts=function(scene,onChange){
  function setSpot(index){
    if(id!=='baita'||!Number.isInteger(index)||index< -1||index>27||active.spot===index)return;
    active.setSpot(index);
-   onChange(id,index%2===1?-1:1)
+   onChange(id,index%2===1?-1:1,active.board)
  }
  function beginMatch(selection=-1){
    localSpot=id!=='baita'?-1:selection<0?drawSpot():selection;
@@ -68,7 +68,7 @@ window.createCourts=function(scene,onChange){
    for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.court===id));
    if(id==='baita')active.setSpot(index);
    lighting(night);
-   onChange(id,active.spot%2===1?-1:1)
+   onChange(id,active.spot%2===1?-1:1,active.board)
  }
  for(const s of ['#chooseMap','#swapCourt','#lobbyCourt'])$(s).onclick=()=>{
    dialog.dataset.inMatch=String(s==='#swapCourt');

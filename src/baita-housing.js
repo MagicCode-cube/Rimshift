@@ -41,7 +41,7 @@ window.buildBaitaHousing=function(T,B){
    }
    c.putImageData(data,0,0);
    const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-   return new T.MeshLambertMaterial({map})
+   return new T.MeshStandardMaterial({map,roughness:.9,bumpMap:map,bumpScale:.013})
  }
  const stucco=plaster('paint'),runoff=plaster('runoff'),repairs=plaster('repair');
  const shell=0xf5a48c,rose=0xe9927f,lip=0xb86051,ivory=0xfff4e3,iron=0xa7998f;
@@ -52,8 +52,9 @@ window.buildBaitaHousing=function(T,B){
    main.box(x,y,z+.03,w+.14,h+.14,.105,0x8e6959,'dark');
    main.box(x,y,z+.084,w+.075,h+.075,.076,frame,'metal');
    main.box(x,y,z+.126,w,h,.026,glasses[Math.floor(rand()*5)],'glass');
+   B.reveal(trim,x,y,z+.143,w,h,frame);
    const pane=w/n;
-   if(rand()>.36)trim.box(x+(rand()>.5?1:-1)*(w-pane)*.5,y,z+.146,pane*.85,h,.017,rand()>.5?0xc0ad96:0x938a7b,'dark');
+   if(rand()>.36)trim.box(x+(rand()>.5?1:-1)*(w-pane)*.5,y,z+.146,pane*.85,h,.017,rand()>.5?0xc0ad96:0x938a7b,'glass');
    for(let j=1;j<n;j++)trim.box(x-w/2+j*pane,y,z+.178,.048,h,.053,frame,'metal');
    trim.box(x,y+.31*h,z+.179,w,.046,.057,frame,'metal');
    main.box(x,y-h/2-.078,z+.131,w+.23,.07,.29,frame,'stone')

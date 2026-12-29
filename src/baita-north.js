@@ -124,8 +124,9 @@ window.buildBaitaNorth = function (B,T,district) {
   function frame(a,d,x,y,z,w,h,idx,lights=3,security=false) {
     a.box(x,y,z,w+.14,h+.14,.12,rim,'wall');
     a.box(x,y,z+.064,w,h,.032,glass[idx%6],'glass');
+    B.reveal(d,x,y,z+.083,w,h,white);
     if(idx%5===1||idx%7===2)
-      a.box(x+(idx%2?1:-1)*w*.32,y,z+.09,w*.285,h,.025,idx%2?0xa9bbc1:0x9ca48b,'wall');
+      a.box(x+(idx%2?1:-1)*w*.32,y,z+.09,w*.285,h,.025,idx%2?0xa9bbc1:0x9ca48b,'glass');
     a.box(x,y-h/2-.038,z+.08,w+.24,.08,.28,white,'wall');
     a.box(x,y+h*.29,z+.114,w,.049,.048,white,'metal');
     for (let i=1;i<lights;i++)
@@ -146,11 +147,14 @@ window.buildBaitaNorth = function (B,T,district) {
     for(const s of [1,-1]){
       const zz=s>0?edge:z-11.42;
       f.box(x,y+.14,zz,w+.42,.18,.31,white,'wall');
+      fd.box(x,y+.022,zz-s*.065,w+.28,.08,.23,0xa28e79,'stone');
+      fd.box(x,y+.236,zz+s*.124,w+.48,.051,.172,0xa6672b,'tile');
       f.box(x,y+.55,zz-s*reach/2,w+.42,.14,Math.hypot(reach,up),0xc48434,'tile',s*Math.atan2(up,reach));
       f.box(x,y+.97,zz-s*reach,w+.57,.17,.19,0xe8a451,'tile');
       if(s>0) for(let k=0;k<=Math.floor((w+.4)/.177);k++){
         const xx=x-w/2-.2+.177*k;
-        fd.beam(xx,y+1.015,zz-reach,xx,y+.284,zz,.071,0xf5bd69,'tile');
+        fd.cyl(xx,y+.648,zz-reach/2,.055,Math.hypot(reach,up)+.08,0xe3aa5b,'tile',-Math.atan2(reach,up));
+        fd.cyl(xx,y+.277,zz+.018,.062,.054,0xb17834,'tile',Math.PI/2);
       }
     }
     for(const s of [-1,1]){
@@ -189,8 +193,9 @@ window.buildBaitaNorth = function (B,T,district) {
         const ax=x+(idx%2===1?1:-1)*1.02, ay=y-1.397;
         f.box(ax,ay,z+.286,.835,.56,.431,0xe4dbc7,'metal');
         fd.cyl(ax-.097,ay,z+.506,.213,.042,0x807d72,'metal',Math.PI/2);
+        B.grille(fd,ax-.097,ay,z+.54,.202);
         fd.cyl(ax-.097,ay,z+.545,.067,.042,0xa4a399,'metal',Math.PI/2);
-        for(let n=-2;n<=2;n++)fd.box(ax-.096,ay+n*.071,z+.543,.364,.02,.027,0xc3bbab,'metal');
+        for(const s of [-1,1])fd.beam(ax+.308*s,ay-.275,z+.435,ax+.308*s,ay-.483,z+.089,.031,0x7d7266,'metal');
         fd.beam(ax+.37,ay,z+.21,ax+.539,ay+.713,z+.165,.034,0xeae3d5,'wall');
       }
     }
@@ -242,12 +247,21 @@ window.buildBaitaNorth = function (B,T,district) {
   l.box(0,tower-.095,-.023,13.46,.16,.34,ivory,'tile');
   for(const s of [-1,1]){
     l.box(s*5.504,tower/2,-1.12,2.409,tower,2.24,ivory,'tile');
+    ld.box(s*4.302,tower*.5,-.294,.126,tower,.732,0xd8cbbc,'tile');
+    ld.box(s*4.375,tower*.5,.02,.106,tower,.122,0xe8decf,'tile');
     l.box(s*6.51,tower/2,.048,.215,tower,.137,buff,'tile');
     for(let j=0;j<7;j++){
       const x=2.49*s,y=story*j;
       l.box(x,y+1.73,-2.14,3.713,3.5,.18,0x716352,'stone');
       frame(l,ld,x,y+1.442,-2.012,2.83,2.69,j+(s>0?1:4),4);
       l.box(x,y+.072,-.959,3.74,.17,2.41,white,'wall');
+      for(const sign of [-1,1])ld.box(x+sign*1.727,y+1.81,-1.771,.164,3.37,.568,0xd8c9b8,'tile');
+      ld.box(x,y-.027,.167,3.68,.041,.093,0x988473,'stone');
+      ld.box(x,y+1.162,.24,3.71,.033,.039,0x5a4134,'metal');
+      for(const side of [-1,1]){
+        ld.box(x+1.81*side,y+1.88,-1.02,.087,3.49,2.16,buff,'tile');
+        ld.box(x+1.81*side,y+1.37,.158,.068,.37,.075,steel,'metal');
+      }
       l.box(x,y+.679,.154,3.73,1.035,.162,j%3===0?0x93492e:baked,'brick');
       l.box(x,y+1.214,.157,3.746,.066,.213,white,'wall');
       l.box(x,y+1.531,.162,3.736,.052,.082,steel,'metal');
@@ -276,8 +290,9 @@ window.buildBaitaNorth = function (B,T,district) {
       }else if(i>1 && (k||i===3)){
         const u=x+1.23;
         l.box(u,y+.967,-1.134,.87,.61,.51,white,'metal');
+        B.grille(ld,u-.085,y+.97,-.826,.224);
         ld.cyl(u-.085,y+.97,-.859,.23,.041,0x67696a,'metal',Math.PI/2);
-        for(let m=-2;m<=2;m++)ld.box(u-.085,y+.97+m*.075,-.834,.38,.015,.022,steel,'metal');
+        ld.cyl(u-.085,y+.97,-.813,.061,.027,0xc1bcb2,'metal',Math.PI/2);
         ld.beam(u+.42,y+.81,-1.036,u+.53,y+1.31,-1.423,.054,white)
       }
     }

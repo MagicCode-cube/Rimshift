@@ -15,7 +15,7 @@ window.buildBaita=function(world){
  // Aim both lights in the campus frame. A fill aimed at world (0,0,0)
  // would reverse direction when the active court changes.
  sun.target.position.set(4.5,0,-4);sun.castShadow=true;
- sun.shadow.mapSize.set(3072,3072);
+ sun.shadow.mapSize.set(3584,3584);
  bounce.position.set(6,5,-4);
  world.add(hemi);
  district.add(sun,sun.target,bounce,bounce.target);
@@ -52,10 +52,10 @@ window.buildBaita=function(world){
       vec3 c=textureGrad(clouds,uv,dx,dy).rgb;
       float facing=smoothstep(-1.,1.,dot(r,solar));
       vec3 horizon=mix(vec3(.81,.868,.91),mix(vec3(.60,.54,.67),vec3(.98,.64,.41),facing),twilight);
-      vec3 grade=mix(vec3(.37,.52,.70),vec3(.20,.30,.49),twilight);
+      vec3 grade=mix(vec3(.265,.426,.633),vec3(.20,.30,.49),twilight);
       float luma=dot(c,vec3(.2126,.7152,.0722));
-      c=mix(c,vec3(luma),.19*twilight);
-      c=mix(c,grade,mix(.13,.16,twilight));
+      c=mix(c,vec3(luma),.12+.09*twilight);
+      c=mix(c,grade,mix(.23,.18,twilight));
       c=mix(horizon,c,smoothstep(-.035,.29,r.y));
       c+=vec3(.38,.29,.135)*exp(-d*5.)+vec3(.34,.26,.115)*exp(-d*28.);
       c/=1.+.34*max(c.r-.78,0.);
@@ -69,7 +69,7 @@ window.buildBaita=function(world){
    const o=mesh(g,m,n);g.computeBoundingBox();
    // Keep the high density colour pass. In the sun pass one out of every
    // three intersecting leaf cards suffices to trace each branch silhouette.
-   o.castShadow=g.boundingBox.min.z<64;
+   o.receiveShadow=o.castShadow=g.boundingBox.min.z<64;
    if(o.castShadow){
      const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:m.map,alphaTest:m.alphaTest,side:T.DoubleSide});
      depth.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`
@@ -80,7 +80,7 @@ window.buildBaita=function(world){
    }
    return o
  },clock,true);
- const ready=Promise.all([leaves.ready,...skies.map(b=>b.ready)]);
+ const ready=Promise.all([B.ready,leaves.ready,...skies.map(b=>b.ready)]);
  function setDusk(enabled){
    const dusk=!!enabled,dir=air.solar.value;
    dir.set(-1,dusk?.36:.82,dusk?.54:.44).normalize();
@@ -93,12 +93,12 @@ window.buildBaita=function(world){
      (Math.asin(source.y)-Math.asin(dir.y))*2/pi
    );
    sun.position.copy(sun.target.position).addScaledVector(dir,151);
-   sun.color.setHex(dusk?0xffbd83:0xffe7ca);sun.intensity=dusk?3.53:3.04;
-   bounce.color.setHex(dusk?0xbfc6f2:0xbad7ff);bounce.intensity=dusk?.36:.42;
-   hemi.color.setHex(dusk?0xc1cdf2:0xe2edff);hemi.groundColor.setHex(dusk?0xd89a87:0xd9cbbd);
-   hemi.intensity=dusk?1.35:1.43;
+   sun.color.setHex(dusk?0xffbd83:0xffebd0);sun.intensity=dusk?3.48:3.71;
+   bounce.color.setHex(dusk?0xbfc6f2:0xc0d9fc);bounce.intensity=dusk?.34:.51;
+   hemi.color.setHex(dusk?0xc1cdf2:0xcce0ff);hemi.groundColor.setHex(dusk?0xd89a87:0xdbc2ae);
+   hemi.intensity=dusk?1.33:1.32;
    world.fog.color.setHex(dusk?0xe0bdb3:0xdde8f0);
-   world.fog.density=dusk?.0054:.0047;
+   world.fog.density=dusk?.0036:.00255;
    // Fit the near and far sidelines in light space. At sunset the court
    // projects to a shorter strip so we can retain crisp pole shadows.
    Object.assign(sun.shadow.camera,{left:-72,right:72,top:dusk?58:73,bottom:dusk?-29:-51,near:8,far:264});
@@ -108,12 +108,12 @@ window.buildBaita=function(world){
    B.setDusk?.(dusk);leaves.setDusk?.(dusk)
  }
  setDusk(false);
- buildBaitaSurface(T,district);
+ buildBaitaSurface(T,district,B.probe);
  buildBaitaNets(T,district,B);
- buildBaitaBorder(T,district,B);
+ buildBaitaBorder(T,district,B,leaves);
  buildBaitaNorth(B,T,district);
  buildBaitaAcademic(B);
- buildBaitaTrack(T,district,B);
+ const shadeTrack=buildBaitaTrack(T,district,B);
  buildBaitaFlag(T,district,B);
  buildBaitaBlocks(B);
  buildBaitaHousing(T,B);
@@ -165,7 +165,7 @@ window.buildBaita=function(world){
  }
  // Match the live rack's painted outline even when looking across a
  // sideline. The simplified bolts and weave still batch by baseline.
- const green=0x125046,white=0xfff8ee,red=0xff481c,steel=0xe2e4d7,pad=0x146257;
+ const green=0x144e42,white=0xfff8ee,red=0xff481c,steel=0xe2e4d7,pad=0x146257;
  box(0,.045,-2.25,.75,.09,.75,green);box(0,1.81,-2.25,.224,3.54,.224,green);
  box(0,1.08,-2.25,.44,2.1,.44,pad);
  for(const y of [.23,.28,1.97])box(0,y,-2.25,.448,.025,.448,steel);
@@ -176,6 +176,11 @@ window.buildBaita=function(world){
    for(const v of [-1,1])bar(.29*s,.09,-2.25+.29*v,.29*s,.115,-2.25+.29*v,.036,steel);
    bar(s*.075,3.48,-2.25,s*.74,3.84,-.455,.024,steel);
    bar(s*.075,2.67,-2.25,s*.74,3.12,-.455,.024,steel);
+   for(const y of [3.12,3.84]){
+     box(s*.74,y,-.449,.102,.107,.041,green);
+     bar(s*.74,y,-.46,s*.74,y,-.356,.026,steel,8)
+   }
+   bar(s*.06,2.965,-.34,s*.11,3.045,-.208,.01,red);
    box(s*.74,3.48,-.455,.043,.8,.055,green);
    box(0,3.425+s*.518,-.405,1.82,.036,.063,green);
    box(s*.896,3.425,-.405,.033,1.061,.063,green);
@@ -196,10 +201,8 @@ window.buildBaita=function(world){
          knots[j]*Math.cos(b),3.032-.059*j,knots[j]*Math.sin(b),.0032,white,3)
    }
  }
- const showFrames=repeat(T.mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true}),'相邻场地 / 篮架');
- const showGlass=repeat(new T.PlaneGeometry(1.8,1.05).translate(0,3.425,-.39),new T.MeshBasicMaterial({
-   color:0x86dbf9,opacity:.18,transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true
- }),'相邻场地 / 篮板',false);
+ const showFrames=repeat(T.mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.14}),'相邻场地 / 篮架');
+ const showGlass=repeat(new T.PlaneGeometry(1.8,1.05).translate(0,3.425,-.39),B.board,'相邻场地 / 篮板',false);
 
  const apron=B.batch('场边通道');
  apron.box(0,-.55,-28,230,1,170,0xb9ad9b,'paving');
@@ -212,29 +215,48 @@ window.buildBaita=function(world){
  const trunks=B.batch('行道树与树池');
  const shadows=[];
  function tree(x,z,h,r,y=0,dense=false){
-   const a=rand()*6.28,hex=[0x92ac6e,0x8eaa57,0xaab651,0x709658,0x83a452][Math.floor(rand()*5)];
-   const rad=.022*h;
-   trunks.cyl(x,y+h*.222,z,rad,h*.44,0x665442,'bark');
-   trunks.cyl(x,y+.58,z,rad+.013,1.16,0xd6d0bf);
+   const a=rand()*6.28,hex=[0x8dab78,0x89a367,0xacae68,0x74976b,0x85a464][Math.floor(rand()*5)];
+   const rad=.021*h;
+   const driftX=.043*h*Math.cos(a),driftZ=.037*h*Math.sin(a),tight=z===-44.52;
+   const low=Math.min(1.16,h*.29);
+   trunks.stem(x,y+low/2,z,rad+.013,low,0xcac5b9);
+   trunks.beam(x,y+low*.94,z,x+driftX*.4,y+h*.43,z+driftZ*.4,rad*1.67,0x675945,'bark');
+   trunks.beam(x+driftX*.4,y+h*.425,z+driftZ*.4,x+driftX,y+h*.84,z+driftZ,rad*1.09,0x524939,'bark');
+   const close=x>-75&&x<74&&z<54&&z>-59;
+   const lean=1+.095*Math.sin(x*5+z);
    const n=dense?67:26;
    for(let j=0;j<n;j++){
-     const az=a+j*2.4,t=j/n,d=r*(.65+.37*rand())*Math.sqrt(1-t*t);
-     const u=x+d*Math.cos(az),v=z+d*Math.sin(az)*(z===-44.52?.36:1),b=y+h*(.47+.45*t+.118*rand());
-     if(j<5){
-       const bx=x+.34*(u-x)+.18*Math.cos(az+1),bz=z+.34*(v-z),by=y+h*(.391+.023*j);
-       trunks.beam(x,y+h*(.238+j*.028),z,bx,by,bz,.023*h,0x564738,'bark');
-       trunks.beam(bx,by,bz,u,b,v,.014*h,0x453b2f,'bark');
-       if(dense)trunks.beam(bx,by,bz,u+.34,b+.34,v-.14,.011*h,0x564335,'bark')
+     const t=j/n,az=a+j*2.4+.22*Math.cos(j*11+a);
+     const lobe=.90+.19*Math.sin(az*3+a)+.104*Math.cos(az*5-a);
+     const d=r*(.52+.58*rand())*lobe*Math.sqrt(1-t*t);
+     const u=x+d*Math.cos(az)+driftX*t,v=z+d*Math.sin(az)*(tight?.36:1)+driftZ*t;
+     const b=y+h*((.465+.442*t+.129*rand())*lean+.051*Math.sin(az*3+a));
+     if(j<(close?10:5)){
+       const f=.28+.034*j,alpha=Math.max(0,Math.min(1,(f-low/h)/(.43-low/h)));
+       const k=.4*alpha+.6*Math.max(0,(f-.43)/.41);
+       const ox=x+driftX*k,oz=z+driftZ*k;
+       const bx=x+.44*(u-x)+r*.103*Math.cos(az+1.35),bz=z+.46*(v-z),by=y+h*(f+.096);
+       trunks.beam(ox,y+h*f,oz,bx,by,bz,h*(.025-.0014*j),0x554937,'bark');
+       trunks.beam(bx,by,bz,u,b,v,.013*h,0x483e30,'bark');
+       if(close){
+         const sx=u+.22*r*Math.cos(az+1.55),sz=v+.22*r*Math.sin(az+1.55);
+         trunks.beam(bx,by,bz,sx,b+.052*h,sz,.008*h,0x544536,'bark');
+         trunks.beam((bx+u)*.5,(by+b)*.5,(bz+v)*.5,u-.13*r,b+.054*h,v-.08*r,.005*h,0x504537,'bark');
+         for(let k=0;k<2;k++)leaves.spray(sx,b+.052*h,sz,.62*r,.48*r,az+k*1.6,.4,.4*Math.sin(a+j),1,hex,.51+.13*k)
+       }
      }
-     const w=r*(dense?.59:.84)*(.87+rand()*.4);
+     const w=r*(dense?.52:.81)*(.83+rand()*.47);
      for(let k=0;k<3;k++)
-       leaves.spray(u,b,v,w,w*.91,az+k*1.04,rand()*1.7-.85,rand()*3-1.5,0,hex,
-         (.23+.94*t-.21*Math.cos(az+.35))*(.8+.41*rand()))
+       leaves.spray(u,b,v,w*1.16,w*(.92+.19*Math.cos(az)),az+k*1.04,rand()*1.7-.85,rand()*3-1.5,0,hex,
+         (.35+.79*t-.16*Math.cos(az+.35))*(.8+.41*rand()));
+     // Smaller terminal sprays break up the outer canopy, without changing
+     // the common planting seed or the neighbouring trees' heights.
+     if(close&&j%2===0)leaves.spray(u+.18*r*Math.cos(az),b-.055*h,v+.13*r*Math.sin(az),w*.85,w*.73,az+.54,-.54,.35*Math.sin(a+j),1,hex,.62+.64*t)
    }
    shadows.push([x,y+.012,z,2.9*r,2.15*r])
  }
  function shrub(x,y,z,r){
-   for(let i=0;i<8;i++)leaves.spray(x+r*(rand()-.5),y+.04+rand()*.17,z+.55*(rand()-.5),r,r*.71,i*.91,.15,rand()*1.5-.82,0,0x97ad54,.33+rand()*.38)
+   for(let i=0;i<8;i++)leaves.spray(x+r*(rand()-.5),y+.04+rand()*.17,z+.55*(rand()-.5),r,r*(.66+.16*Math.cos(x*2+z)),i*.91,.15,rand()*1.5-.82,3,0x90a769,.41+rand()*.43)
  }
  for(const x of [9.4,15.3,20.3])tree(x,-47,x===9.4?8.3:x===15.3?10.3:8.6,x===20.3?3.9:4.7,1.08,true);
  for(let x=11;x<=33;x+=.5)shrub(x,1.31,-46.42,1.14);
@@ -308,6 +330,12 @@ window.buildBaita=function(world){
  // Contact shading keeps the rim foot, plants and walls grounded even on
  // machines where dynamic shadow maps are disabled.
  for(const v of facing)shadows.push([v.elements[12],.005,v.elements[14]-2.25*v.elements[10],1.66,1.55]);
+ for(const z of [31,32.15]){
+   shadows.push([64.45,.006,z,1.56,1.29]);
+   for(const s of [-1,1])shadows.push([64.69,.004,z+s*.32,.42,.29],[64.22,.004,z+s*.21,.33,.22])
+ }
+ for(const z of [-43.36,4,34.8])shadows.push([-.94,.006,z,1.06,1.04]);
+ shadows.push([16,.008,36.73,13,3.8]);
  shadows.push([-33,.007,-44.9,80,4],[9,1.09,-48,23,4],
    [-70,.004,1,10,117],[27,.004,44,95,9],[66,.003,-4,5,111]);
  const oc=document.createElement('canvas');oc.width=oc.height=128;
@@ -347,17 +375,40 @@ window.buildBaita=function(world){
  // on that frame would stall the dribble. The normal frame clears this pass
  // before presentation. Keep the two shadow modes independent.
  let primed=0;
+ const captures=[];
+ // A static cube per time of day. Capture only the campus, never a player,
+ // the ball or UI. Undo the 180 degree court swap in the lookup direction.
+ function reflectCampus(renderer,quality){
+   const u=B.probe,key=air.twilight.value;
+   if(!quality){u.probeReady.value=0;return}
+   const sign=district.matrixWorld.elements[0];
+   u.probePoint.value.set(4.5,6,-3.425).applyMatrix4(district.matrixWorld);
+   if(!captures[key]){
+     const target=new T.WebGLCubeRenderTarget(384,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+     const cube=new T.CubeCamera(.35,420,target);
+     cube.position.copy(u.probePoint.value);
+     const old=sky.position.clone(),clear=renderer.autoClear;
+     sky.position.copy(cube.position);renderer.autoClear=true;
+     u.probeReady.value=0;u.campusMap.value=null;
+     try{cube.update(renderer,world)}finally{sky.position.copy(old);renderer.autoClear=clear}
+     captures[key]={sign,target}
+   }
+   u.campusMap.value=captures[key].target.texture;
+   u.probeReady.value=1;u.captureSign.value=sign*captures[key].sign
+ }
  function prime(scene,renderer,quality){
    const bit=quality?1:2;
-   if(primed&bit)return;
+   shadeTrack(renderer,quality,world,air.solar.value,air.twilight.value);
+   if(primed&bit){reflectCampus(renderer,quality);return}
    const probe=new T.PerspectiveCamera(110,1.65,.1,392);
    probe.position.set(9,111,-3.425).applyMatrix4(district.matrixWorld);
    probe.lookAt(new T.Vector3(8,0,-4.425).applyMatrix4(district.matrixWorld));probe.updateMatrixWorld();
    showFrames(probe);showGlass(probe);
    renderer.render(scene,probe);
+   reflectCampus(renderer,quality);
    primed|=bit
  }
- return {sky,ready,prime,practice,setSpot,setDusk,get spot(){return spot},update(t,quality,camera){
+ return {sky,ready,prime,board:B.board,practice,setSpot,setDusk,get spot(){return spot},update(t,quality,camera){
    clock.value=t;
    if(camera){
      camera.updateMatrixWorld();updateLOD(camera);showFrames(camera);showGlass(camera)

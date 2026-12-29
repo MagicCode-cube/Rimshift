@@ -183,6 +183,29 @@ window.createGear = function () {
     for(const g of components)g.dispose();
   }
   buckets.clear();
+  const standardGlass=glass.material;
+  // Retain original material objects on the bay and meadow racks.
+  const wraps=hoop.children.filter(o=>[rubber,navy,steel,stripe].includes(o.material))
+    .map(mesh=>({mesh,base:mesh.material,coated:null}));
+  // Separate campus fittings share a single draw. Contact planes stay fixed.
+  const satin=surface(0xb9c0ba,.34,.61);
+  for(const s of [-1,1]){
+    for(const y of [3.12,3.84]){
+      box(s*.74,y,-.454,.104,.121,.043,satin,.008);
+      part(new T.CylinderGeometry(.035,.035,.008,20).rotateX(pi/2),satin,s*.74,y,-.37);
+      part(new T.CylinderGeometry(.016,.016,.012,6).rotateX(pi/2),satin,s*.74,y,-.358);
+    }
+    for(const v of [-1,1]){
+      part(new T.CylinderGeometry(.026,.026,.022,6),satin,s*.29,.124,pole+v*.29);
+      part(new T.CylinderGeometry(.012,.012,.014,12),satin,s*.29,.141,pole+v*.29);
+    }
+    box(.215*s,1.978,pole+.206,.026,.041,.018,satin,.004);
+    bar(V(.075*s,2.67,pole),V(.116*s,2.697,pole+.108),.033,satin);
+    bar(V(.075*s,3.48,pole),V(.116*s,3.502,pole+.108),.033,satin)
+  }
+  const fittings=new T.Mesh(T.mergeGeometries(buckets.get(satin)),satin);
+  fittings.receiveShadow=true;fittings.visible=false;hoop.add(fittings);
+  buckets.clear();
   // Continuous strands share their knots. Deform the bottom rings in the
   // direction of travel while leaving all twelve steel fastenings stationary.
   const cables=[],levels=[.018,.081,.144,.202,.258,.313,.37,.429];
@@ -323,13 +346,19 @@ window.createGear = function () {
     return event;
   }
   function swish(){netMoved=true;bloom=1;impulse.set(0,-.91,0)}
-  function setCourt(id){
+  function setCourt(id,board){
+    glass.material=board||standardGlass;fittings.visible=id==='baita';
+    for(const item of wraps){
+      if(board&&!item.coated)item.coated=board.userData.finish(item.base,item.base===rubber?'wrap':item.base===steel?'steel':'paint');
+      item.mesh.material=board?item.coated:item.base
+    }
     const meadow=id==='vale',school=id==='baita';
     badge.visible=!school;
     navy.color.setHex(school?0x125046:meadow?0x123930:0x152840);
     rubber.color.setHex(school?0x146257:meadow?0x196046:0x213856);
     steel.color.setHex(school?0xe2e4d7:0x8c9aaa);
     stripe.color.setHex(school?0xe1e6da:meadow?0xffbe38:0xff6a28);
+    if(board)for(const item of wraps)item.coated.color.copy(item.base.color);
   }
   function settleNet(){
     inside=false;impulse.set(0,0,0);swing.set(0,0,0);bloom=0;

@@ -46,6 +46,9 @@ process.chdir(path.join(__dirname,'..'));
      pingpong:[30,1.72,-15.5,33,1.45,-26,56],
      fromCorner:[42,1.72,5,39,5,-27,62],
      hoop:[-.4,1.72,4.225,-2.8,2.38,-5],
+     mount:[.46,1.76,1.46,0,3.04,-.18,54],
+     padding:[-.57,1.6,-.53,0,1.18,-2.25,66],
+     coating:[-1.6,1.73,6.18,-2.35,.03,4.065,61],
      poster:[-4.1,2.2,8.5,-2,2.8,-1],
      baseline:[-5,1.72,-1.45,0,2.95,15],
      center:[.4,1.72,12.41,16,2.05,9],
@@ -77,12 +80,13 @@ process.chdir(path.join(__dirname,'..'));
    };
    for(const [name,v] of Object.entries(views)){
      if(process.env.COURT_VIEWS&&!process.env.COURT_VIEWS.split(',').includes(name))continue;
-     await shot(name,`camera.fov=${v[6]||65};camera.updateProjectionMatrix();camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3,6)});camera.rotateZ(${v[7]||0});coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
-     if(name==='hoop')console.log(await run('renderer.info.render'))
+     if(name==='hoop')await run('renderer.info.autoReset=false;renderer.info.reset()');
+     await shot(name,`camera.fov=${v[6]||65};camera.updateProjectionMatrix();camera.position.set(${v.slice(0,3)});camera.lookAt(${v.slice(3,6)});camera.rotateZ(${v[7]||0});coast.sky.position.copy(camera.position);coast.update(t,quality,camera,renderer);renderer.shadowMap.needsUpdate=true;renderWorld()`);
+     if(name==='hoop'){console.log(await run('renderer.info.render'));await run('renderer.info.autoReset=true')}
      if(name==='poster'&&process.env.COURT_CARD){
        const card=await page.evaluate(()=>{
          const c=document.createElement('canvas');c.width=960;c.height=540;
-         inspectBay('renderer.clear();renderer.render(scene,camera)');
+         inspectBay('renderWorld()');
          c.getContext('2d').drawImage(document.querySelector('#view'),0,0,960,540);
          return c.toDataURL('image/jpeg',.92).split(',')[1]
        });
@@ -91,7 +95,7 @@ process.chdir(path.join(__dirname,'..'));
    }
    if(court==='baita'){
      for(const [i,spot] of [0,12,15,27].entries()){
-       await shot('spot-'+i,`coast.setSpot(${spot});camera.fov=65;camera.updateProjectionMatrix();camera.position.set(-2.2,1.72,8);camera.lookAt(0,2.4,0);coast.sky.position.copy(camera.position);coast.update(t,quality,camera);renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(scene,camera)`);
+       await shot('spot-'+i,`coast.setSpot(${spot});camera.fov=65;camera.updateProjectionMatrix();camera.position.set(-2.2,1.72,8);camera.lookAt(0,2.4,0);coast.sky.position.copy(camera.position);coast.update(t,quality,camera,renderer);renderer.shadowMap.needsUpdate=true;renderWorld()`);
        assert.equal(await run('coast.spot'),spot)
      }
    }
