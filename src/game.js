@@ -8,7 +8,23 @@ try{renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'hi
 renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.025,220),foreground=new T.Scene(),eyes=new T.PerspectiveCamera(68,1,.015,8);
 const drawWorld=baitaLight(T,renderer);
-function renderWorld(){drawWorld(scene,camera,quality&&coast.id==='baita')}
+function renderWorld(){drawWorld(scene,camera,quality&&coast.id==='baita',coast.sun,coast.dusk)}
+// Reproject the existing sun depth map into eye space. The foreground
+// camera remains isolated from court depth, with no second shadow pass.
+function renderHands(){
+ const source=coast.id==='baita'&&coast.sun.shadow;
+ handGrade.value=source&&quality&&drawWorld.supported?Number(coast.dusk):-1;
+ key.castShadow=!!(source?.map&&renderer.shadowMap.enabled);
+ grip.value=key.castShadow&&held.visible;
+ if(key.castShadow){
+   key.shadow.map=source.map;
+   key.shadow.mapSize.copy(source.mapSize);
+   key.shadow.matrix.multiplyMatrices(source.matrix,camera.matrixWorld);
+   key.shadow.bias=source.bias;
+   key.shadow.normalBias=source.normalBias
+ }else key.shadow.map=null;
+ renderer.clearDepth();renderer.render(foreground,eyes)
+}
 const ink=createInk($('#ink')),trail=window.createTrail?.(scene),projected=V();
 const gear=createGear(),rival=createAthlete(),hands=createHands(),ball=gear.makeBall(),held=gear.makeBall();
 scene.add(gear.hoop,rival.root,ball);foreground.add(hands.root,held);
@@ -16,6 +32,40 @@ const key=new T.DirectionalLight(0xffddaa,2.13);key.position.set(1,1,-1);
 const fill=new T.DirectionalLight(0xd8eaff,1.05);fill.position.set(-2,1,1);
 const handSky=new T.HemisphereLight(0xfffaff,0xffbb9e,1.62);
 foreground.add(handSky,key,fill);
+key.shadow.autoUpdate=false;
+// Shared leather textures, separate material. The world ball already goes
+// through the campus response pass. Apply it once to the view model too.
+const handGrade={value:-1},grip={value:false};
+held.children[0].material=held.children[0].material.clone();
+foreground.traverse(o=>{
+ if(!o.isMesh)return;
+ o.receiveShadow=true;
+ o.material.onBeforeCompile=shader=>{
+   shader.uniforms.handGrade=handGrade;
+   shader.fragmentShader='uniform float handGrade;\n'+window.baitaResponse+shader.fragmentShader
+     .replace('#include <opaque_fragment>',`
+       if(handGrade>=0.)outgoingLight=printDaylight(outgoingLight,handGrade);
+       #include <opaque_fragment>
+     `);
+   if(o.parent===held)return;
+   // The held ball only exists in the foreground. Give the supporting
+   // fingers contact shade without another render target or shadow pass.
+   Object.assign(shader.uniforms,{grip,eyeBall:{value:held.position},eyeSun:{value:key.position}});
+   shader.fragmentShader='uniform bool grip;uniform vec3 eyeBall,eyeSun;\n'+shader.fragmentShader
+     .replace('#include <aomap_fragment>',`
+       #include <aomap_fragment>
+       if(grip){
+         vec3 delta=eyeBall+vViewPosition;
+         float along=dot(delta,eyeSun);
+         float shade=smoothstep(.0,.045,along)*(1.-smoothstep(.107,.129,length(delta-along*eyeSun)));
+         float contact=1.-smoothstep(.119,.18,length(delta));
+         reflectedLight.directDiffuse*=1.-.84*shade;
+         reflectedLight.directSpecular*=1.-.84*shade;
+         reflectedLight.indirectDiffuse*=1.-.39*contact;
+       }
+     `);
+ }
+});
 const blob=courtShadow(scene),foot=courtShadow(scene),hoop=V(0,3.05,0);
 const settings=createComfort(),pref=settings.camera;
 effects.setMix(settings.mix);
@@ -81,27 +131,27 @@ const coast=createCourts(scene,(id,orientation=1,board)=>{
 // First-person hands are drawn by a separate camera. Put the campus sun
 // into eye coordinates so it stays on the same side of the ball on turns.
 let handLight='';
-const toEye=new T.Quaternion();
 function syncHands(){
- const campus=coast.id==='baita',dusk=coast.dusk;
- const light=dusk?'dusk':coast.id;
+ const campus=coast.id==='baita';
+ const light=coast.dusk?'dusk':coast.id;
  if(light!==handLight){
    handLight=light;
-   key.color.setHex(dusk?0xffbe87:campus?0xffe6c6:coast.id==='bay'?0xffddaa:0xfff3d9);
-   key.intensity=dusk?2.04:2.13;
-   fill.color.setHex(dusk?0xb7c4f1:0xd8eaff);
-   fill.intensity=dusk?.87:1.05;
-   handSky.color.setHex(dusk?0xc6ceee:campus?0xe9f2ff:0xfffaff);
-   handSky.groundColor.setHex(dusk?0xe4a186:campus?0xd4bfad:0xffbb9e);
-   handSky.intensity=dusk?1.39:1.62;
-   if(!campus)fill.position.set(-2,1,1);
+   if(!campus){
+     key.intensity=2.13;
+     fill.color.setHex(0xd8eaff);fill.intensity=1.05;fill.position.set(-2,1,1);
+     handSky.color.setHex(0xfffaff);handSky.groundColor.setHex(0xffbb9e);
+     handSky.intensity=1.62;handSky.position.set(0,1,0)
+   }
    nextShadow=0
  }
  if(campus){
-   const s=coast.spot%2===1?-1:1;
-   toEye.copy(camera.quaternion).invert();
-   key.position.set(-s,dusk?.36:.82,s*(dusk?.54:.44)).applyQuaternion(toEye);
-   fill.position.set(s*.8,.92,-s*.55).applyQuaternion(toEye)
+   const {sun,bounce,hemi}=coast,view=camera.matrixWorldInverse;
+   key.color.copy(sun.color);key.intensity=sun.intensity;
+   key.position.subVectors(sun.position,sun.target.position).transformDirection(sun.parent.matrixWorld).transformDirection(view);
+   fill.color.copy(bounce.color);fill.intensity=bounce.intensity;
+   fill.position.subVectors(bounce.position,bounce.target.position).transformDirection(bounce.parent.matrixWorld).transformDirection(view);
+   handSky.color.copy(hemi.color);handSky.groundColor.copy(hemi.groundColor);
+   handSky.intensity=hemi.intensity;handSky.position.copy(hemi.position).transformDirection(view)
  }
 }
 const updateText=(node,value)=>{if(node.textContent!==value)node.textContent=value};
@@ -1164,7 +1214,7 @@ function frame(now){
    nextShadow=now+(mode==='menu'?45:14.5)
  }
  renderWorld();
- if(mode!=='menu'&&!spectator.active){renderer.clearDepth();renderer.render(foreground,eyes)}
+ if(mode!=='menu'&&!spectator.active)renderHands();
  window.ready=true;requestAnimationFrame(frame)
 }
 // Prime the actual meshes, shadow passes, hand morphs and trail before the first possession.
@@ -1173,14 +1223,14 @@ async function warm(){
  reset(true,true);renderPlayers(.016);
  ring.visible=true;burst(ai);ball.visible=true;ball.position.set(0,2,4);
  for(let i=0;i<4;i++)trail?.update({dt:.016,t:i*.016,me,ai,ball:ball.position,air:true,attack:true,training:false,dash:.25,aiDash:0,speed:8,goal:false});
- renderWorld();renderer.clearDepth();renderer.render(foreground,eyes);
+ renderWorld();renderHands();
  const present=()=>new Promise(resolve=>requestAnimationFrame(resolve));
  hud.hidden=false;ui();$('#wipe').style.opacity=0;
  ink.hit('dash');ink.draw(.06,hoop,8);impact();flash('#0beb6f72');
  await present();await present();
  ink.hit('score');ink.draw(.3,V(),0);flash('#d8ff4560');goal=true;mode='flight';finish('命中  +3','完美出手');
  hud.classList.add('air');held.visible=false;
- renderWorld();renderer.clearDepth();renderer.render(foreground,eyes);
+ renderWorld();renderHands();
  await present();await present();
  home();runLines.getAnimations().forEach(x=>x.cancel());cover(0);renderWorld();$('#boot').hidden=true;net.init()
 }

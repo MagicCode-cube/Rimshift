@@ -100,7 +100,8 @@ window.createCourts=function(scene,onChange){
  };
  use(saved);
  return {beginMatch,setSpot,get spot(){return active.spot??-1},get dusk(){return dusk},get practice(){return active.practice},
-   get id(){return id},get ready(){return active.ready},get loading(){return loading},get sky(){return active.sky},
+   get id(){return id},get ready(){return active.ready},get loading(){return loading},get sky(){return active.sky},get sun(){return active.sun},
+   get bounce(){return active.bounce},get hemi(){return active.hemi},
    update(t,quality,camera,renderer){
      if(loading)return;
      if(renderer&&active.prime)active.prime(scene,renderer,quality);

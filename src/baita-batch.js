@@ -223,7 +223,8 @@ window.baitaBatches=function(T,root){
       reflectedLight.indirectDiffuse*=ao*skylight;
       reflectedLight.directDiffuse*=.78+.22*openSky;
       sheen*=.49+.51*openSky;
-      if(pane)reflectedLight.directSpecular*=.15;
+      if(pane)reflectedLight.directSpecular*=.11;
+      else if(enamel)reflectedLight.directSpecular*=.66;
    `).replace('#include <opaque_fragment>',`
       outgoingLight+=sheen;
       #include <opaque_fragment>

@@ -19,48 +19,55 @@ window.buildBaita=function(world){
  bounce.position.set(6,5,-4);
  world.add(hemi);
  district.add(sun,sun.target,bounce,bounce.target);
- // Downsample the existing volume-rendered hemispheres once. Only one
- // texture is sampled per fragment, with no second sky pass on a switch.
- const skies=[window.valeClouds,window.coastClouds].map(url=>{
-   const image=new Image(),map=new T.Texture();
-   map.wrapS=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;
-   image.src=url;
-   const ready=image.decode().then(()=>{
-     const layer=document.createElement('canvas');
-     layer.width=4096;layer.height=1024;
-     const ctx=layer.getContext('2d',{alpha:false});
-     ctx.drawImage(image,0,0,layer.width,layer.height);
-     map.image=layer;map.needsUpdate=true
-   });
-   return {map,ready}
+ // Two real upper hemispheres, packed in bounded linear radiance. With a
+ // fixed sun, both direct light and the reflection capture stay registered.
+ const skies=window.baitaSky.map(({src,azimuth,elevation})=>{
+   const image=new Image(),map=new T.Texture(image);
+   map.wrapS=T.RepeatWrapping;
+   image.src=src;
+   return {map,azimuth,elevation,ready:image.decode().then(()=>{map.needsUpdate=true})}
  });
  const air={clock,clouds:{value:null},solar:{value:new T.Vector3()},twilight:{value:0},registration:{value:new T.Vector2()}};
  const sky=new T.Mesh(new T.SphereGeometry(365,48,32),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,uniforms:air,
    vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);}`,
-   fragmentShader:`varying vec3 v;uniform sampler2D clouds;uniform float clock,twilight;
+   fragmentShader:`varying vec3 v;
+    uniform sampler2D clouds;
+    uniform float clock,twilight;
     uniform vec3 solar;
     uniform vec2 registration;
     void main(){
       vec3 r=normalize(v);
-      vec2 uv=vec2(atan(r.x,-r.z)*.15915494+.5,asin(clamp(r.y,0.,1.))*.63661977);
-      float d=distance(r,solar);
-      // Register each bank's baked light direction with the actual lamp.
-      uv.x+=registration.x+.027*sin(clock*.022)*uv.y*(1.-uv.y)*smoothstep(.05,.4,d);
-      uv.y+=registration.y*smoothstep(-.12,.20,uv.y)*(1.-smoothstep(.49,1.,uv.y));
+      // Drift the cloud field in campus space. The celestial disc and
+      // the horizon must stay put, as do the shadow and reflection maps.
+      float dist=length(r-solar);
+      vec2 wind=vec2(.030*sin(.020*clock),.017*sin(.016*clock));
+      vec2 ground=r.xz+wind*max(r.y,0.)*smoothstep(.085,.56,dist);
+      // Calibrate elevation without translating the skyline or zenith.
+      vec2 uv=vec2(atan(ground.x,-ground.y)*.15915494+.5+registration.x,
+        atan(max(r.y,0.)*registration.y,length(ground))*.63661977);
       vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
-      vec3 c=textureGrad(clouds,uv,dx,dy).rgb;
-      float facing=smoothstep(-1.,1.,dot(r,solar));
-      vec3 horizon=mix(vec3(.81,.868,.91),mix(vec3(.60,.54,.67),vec3(.98,.64,.41),facing),twilight);
-      vec3 grade=mix(vec3(.265,.426,.633),vec3(.20,.30,.49),twilight);
-      float luma=dot(c,vec3(.2126,.7152,.0722));
-      c=mix(c,vec3(luma),.12+.09*twilight);
-      c=mix(c,grade,mix(.23,.18,twilight));
-      c=mix(horizon,c,smoothstep(-.035,.29,r.y));
-      c+=vec3(.38,.29,.135)*exp(-d*5.)+vec3(.34,.26,.115)*exp(-d*28.);
-      c/=1.+.34*max(c.r-.78,0.);
-      float edge=max(.001,fwidth(d));
-      c=mix(c,vec3(1.,.985,.78),1.-smoothstep(.015-edge,.015+edge,d));
+      vec3 t=textureGrad(clouds,uv,dx,dy).rgb;
+      vec3 c=1.30*t*t;
+      float mu=clamp(dot(r,solar),0.,1.);
+      float glow=pow(mu,5.);
+      float grazing=1.-smoothstep(.0,.48,r.y);
+      // Warm light on lower clouds falls off with both altitude and
+      // angular separation. In the opposite direction keep the sky blue.
+      vec3 white=mix(vec3(.83,1.02,1.13),vec3(1.15,.975,.824),twilight);
+      white=mix(white,vec3(1.,1.,.99),glow*.84*(1.-twilight));
+      c*=white*mix(vec3(1.),vec3(1.05,.925,.70),twilight*glow);
+      c+=twilight*grazing*vec3(.097,.05,.024)*(.44+.56*glow);
+      // Use the measured position of the HDR sun. Ease out lens colour
+      // casts in the tiny saturated centre of the source image.
+      vec3 direct=mix(vec3(1.,.986,.945),vec3(1.,.771,.446),twilight);
+      float disc=1.-smoothstep(.0042,.005+fwidth(dist),dist);
+      c=mix(c,direct*max(1.28,dot(c,vec3(.21,.72,.07))),1.-smoothstep(.024,.116,dist));
+      c+=direct*(.46*exp(-15.*dist)+1.08*exp(-62.*dist)+disc*6.);
+      c+=glow*vec3(.117,.044,.008)*twilight;
+      vec3 horizon=mix(vec3(.673,.757,.835),vec3(.682,.666,.616),twilight);
+      horizon+=glow*mix(vec3(.18,.16,.13),vec3(.39,.20,.06),twilight);
+      c=mix(horizon,c,smoothstep(-.02,.105,r.y));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
@@ -84,21 +91,20 @@ window.buildBaita=function(world){
  function setDusk(enabled){
    const dusk=!!enabled,dir=air.solar.value;
    dir.set(-1,dusk?.36:.82,dusk?.54:.44).normalize();
-   air.clouds.value=skies[Number(dusk)].map;
+   const source=skies[Number(dusk)];
+   air.clouds.value=source.map;
    air.twilight.value=Number(dusk);
-   const source=dusk?new T.Vector3(.29156,.18305,-.93883):new T.Vector3(-.72,.87,.38);
-   source.normalize();
    air.registration.value.set(
-     (Math.atan2(source.x,-source.z)-Math.atan2(dir.x,-dir.z))/(2*pi),
-     (Math.asin(source.y)-Math.asin(dir.y))*2/pi
+     source.azimuth-Math.atan2(dir.x,-dir.z)/(2*pi),
+     Math.tan(source.elevation)/Math.tan(Math.asin(dir.y))
    );
    sun.position.copy(sun.target.position).addScaledVector(dir,151);
-   sun.color.setHex(dusk?0xffbd83:0xffebd0);sun.intensity=dusk?3.48:3.71;
-   bounce.color.setHex(dusk?0xbfc6f2:0xc0d9fc);bounce.intensity=dusk?.34:.51;
-   hemi.color.setHex(dusk?0xc1cdf2:0xcce0ff);hemi.groundColor.setHex(dusk?0xd89a87:0xdbc2ae);
-   hemi.intensity=dusk?1.33:1.32;
-   world.fog.color.setHex(dusk?0xe0bdb3:0xdde8f0);
-   world.fog.density=dusk?.0036:.00255;
+   sun.color.setHex(dusk?0xffc58a:0xffeed9);sun.intensity=dusk?3.78:4.08;
+   bounce.color.setHex(dusk?0xc1d4ed:0xc1daf6);bounce.intensity=dusk?.29:.41;
+   hemi.color.setHex(dusk?0xbcd4fa:0xd3e6ff);hemi.groundColor.setHex(dusk?0xd8b394:0xd1bfa9);
+   hemi.intensity=dusk?1.19:1.27;
+   world.fog.color.setHex(dusk?0xd7d5d0:0xd5e1eb);
+   world.fog.density=dusk?.00262:.00232;
    // Fit the near and far sidelines in light space. At sunset the court
    // projects to a shorter strip so we can retain crisp pole shadows.
    Object.assign(sun.shadow.camera,{left:-72,right:72,top:dusk?58:73,bottom:dusk?-29:-51,near:8,far:264});
@@ -408,7 +414,7 @@ window.buildBaita=function(world){
    reflectCampus(renderer,quality);
    primed|=bit
  }
- return {sky,ready,prime,board:B.board,practice,setSpot,setDusk,get spot(){return spot},update(t,quality,camera){
+ return {sky,sun,bounce,hemi,ready,prime,board:B.board,practice,setSpot,setDusk,get spot(){return spot},update(t,quality,camera){
    clock.value=t;
    if(camera){
      camera.updateMatrixWorld();updateLOD(camera);showFrames(camera);showGlass(camera)

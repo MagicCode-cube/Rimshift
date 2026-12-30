@@ -144,14 +144,75 @@ window.buildBaitaSurface=function(T,district,probe){
  }
  const wearMap=new T.CanvasTexture(damage);
  wearMap.wrapS=wearMap.wrapT=T.RepeatWrapping;wearMap.anisotropy=6;
- const material=new T.MeshStandardMaterial({map,roughness:.662});
+ const material=new T.MeshStandardMaterial({map,roughness:.796});
  material.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,probe);
    shader.uniforms.aggregate={value:texture};shader.uniforms.wearMap={value:wearMap};
-   const vars='varying vec2 site;varying vec3 courtAxis;\n';
-   shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',
-     '#include <begin_vertex>\n site=position.xz;courtAxis=modelViewMatrix[0].xyz;');
+   const vars='varying vec2 site;varying vec3 courtAxis;varying vec4 sunScale;\n';
+   shader.vertexShader=vars+'uniform float probeReady;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+     '#include <begin_vertex>\n site=position.xz;courtAxis=modelViewMatrix[0].xyz;')
+     .replace('#include <shadowmap_vertex>',`
+       #include <shadowmap_vertex>
+       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+         // For the sole horizon-aligned directional shadow, rows of its
+         // orthographic transform give UV per metre, metres per depth
+         // unit, and the change in depth along the level receiver.
+         mat4 lamp=directionalShadowMatrix[0];
+         mat3 rows=transpose(mat3(lamp));
+         float incline=-normalize(rows[1]).y/normalize(rows[2]).y;
+         sunScale=vec4(length(rows[0]),length(rows[1]),1./length(rows[2]),incline);
+         if(probeReady>.5)vDirectionalShadowCoord[0]=lamp*worldPosition;
+       #endif
+     `);
    shader.fragmentShader=vars+'uniform samplerCube campusMap;uniform float captureSign,probeReady;uniform sampler2D aggregate,wearMap;\n'+shader.fragmentShader
+     .replace('#include <shadowmap_pars_fragment>',`
+       #include <shadowmap_pars_fragment>
+       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+         // Signed distance to the blocker in metres. Correct to each
+         // texel centre before comparing, especially for the low sun.
+         float gapAt(sampler2D depths,vec3 p,vec2 cell,float slope){
+           float z=unpackRGBAToDepth(texelFetch(depths,ivec2(cell),0));
+           return (p.z-z)*sunScale.z+(cell.y-p.y)*slope;
+         }
+         vec4 fourGaps(sampler2D depths,vec3 p,vec2 cell,float slope){
+           return vec4(gapAt(depths,p,cell,slope),gapAt(depths,p,cell+vec2(1.,0.),slope),
+             gapAt(depths,p,cell+vec2(0.,1.),slope),gapAt(depths,p,cell+1.,slope));
+         }
+         float coverage(vec4 gaps,vec2 t){
+           vec4 occlusion=step(.006,gaps);
+           return mix(mix(occlusion.x,occlusion.y,t.x),mix(occlusion.z,occlusion.w,t.x),t.y);
+         }
+         float courtShadow(sampler2D depths,vec2 size,float strength,float bias,float radius,vec4 q){
+           vec3 p=vec3(q.xy*size-.5,q.z);
+           if(probeReady<.5||any(lessThan(min(p.xy,size-p.xy),vec2(13.))))
+             return getShadow(depths,size,strength,bias,radius,q);
+           float slope=sunScale.w/(sunScale.y*size.y);
+           vec4 gaps=fourGaps(depths,p,floor(p.xy),slope);
+           vec2 span=sunScale.xy*size;
+           // Search the outer edge too, so penumbrae extend into the lit
+           // side of tall walls. Reject uniform regions in eight reads.
+           vec2 dx=vec2(.192*span.x,0.),dy=vec2(0.,.192*span.y);
+           vec4 outer=vec4(gapAt(depths,p,round(p.xy+dx),slope),gapAt(depths,p,round(p.xy-dx),slope),
+             gapAt(depths,p,round(p.xy+dy),slope),gapAt(depths,p,round(p.xy-dy),slope));
+           if(all(lessThan(max(gaps,outer),vec4(.006))))return 1.;
+           if(all(greaterThanEqual(min(gaps,outer),vec4(.006))))return 1.-strength;
+           // A fixed disk in lamp space stays coherent during camera turns.
+           // Its radius grows with separation, with a small antialias floor.
+           vec4 weight=step(.006,gaps)+step(.006,outer);
+           float separation=dot(max(gaps,0.)+max(outer,0.),vec4(1.))/dot(weight,vec4(1.));
+           vec2 extent=span*min(.176,length(vec2(.027,.0056*separation)));
+           float shade=coverage(gaps,fract(p.xy));
+           vec2 dir=vec2(.91,.4146);
+           for(int i=0;i<12;i++){
+             vec2 tap=p.xy+extent*dir*sqrt((float(i)+1.)/12.5);
+             shade+=coverage(fourGaps(depths,p,floor(tap),slope),fract(tap));
+             dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+           }
+           return 1.-strength*shade/13.;
+         }
+       #endif
+     `).replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin
+       .replace('getShadow( directionalShadowMap','courtShadow( directionalShadowMap'))
      .replace('#include <map_fragment>',`
        #include <map_fragment>
        vec3 coarse=texture2D(aggregate,site*.037).rgb-.5;
@@ -189,7 +250,7 @@ window.buildBaitaSurface=function(T,district,probe){
        diffuseColor.rgb+=vec3(.019,.018,.016)*smoothstep(.27,.47,detail.a);
      `).replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor+=.17*detail.r-.095*polish-.05*paint+.095*chip+.14*apron-.15*cuts+.09*chalk;
+       roughnessFactor=clamp(roughnessFactor+.122*detail.r-.069*polish-.042*paint+.076*chip+.12*apron-.065*cuts+.072*chalk,.64,.97);
      `).replace('#include <normal_fragment_maps>',`
        #include <normal_fragment_maps>
        // Fine grit softens to an even rough surface at distance. Both
@@ -197,7 +258,9 @@ window.buildBaitaSurface=function(T,district,probe){
        vec2 slope=(detail.ra*.32+fleck.ra*.115+bead.ra*.31+detail.gb*.047)*(1.-smoothstep(4.,15.,length(vViewPosition)));
        normal=normalize(normal+slope.x*courtAxis+slope.y*cross(courtAxis,normal));
      `).replace('#include <aomap_fragment>',`
-       reflectedLight.indirectDiffuse*=1.-.43*clamp(walls,0.,1.);
+       reflectedLight.indirectDiffuse*=1.-.52*clamp(walls,0.,1.);
+       // Pores and ridges mask grazing reflections on dry acrylic.
+       reflectedLight.directSpecular*=.44+.145*paint+.14*polish;
      `).replace('#include <opaque_fragment>',`
        // Diffuse sky return on sealed rubber, strongest at grazing angles.
        float edgeLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
@@ -207,7 +270,7 @@ window.buildBaitaSurface=function(T,district,probe){
          ray.xz*=captureSign;
          sky=textureLod(campusMap,ray,5.25).rgb;
        }
-       outgoingLight+=edgeLight*(.11-.09*roughnessFactor)*sky;
+       outgoingLight+=edgeLight*(.073-.064*roughnessFactor)*sky;
        outgoingLight*=.92+.08*smoothstep(.0,1.8,min(edge.x,edge.y));
        #include <opaque_fragment>
      `)

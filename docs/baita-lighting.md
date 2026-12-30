@@ -22,6 +22,19 @@
 - `src/baita-boughs.js` 和 `src/vale-materials.js` 为校园生成四种枝叶图案，保留林带与树位。`src/baita-border.js` 细化护网、绿篱、石料和翻盖桶。`src/baita-track.js` 为田径场缓存单独的投影，升旗台位于原处。
 - `src/baita-light.js` 在高画质且设备支持 4 倍多重采样的情况下，使用场景深度估算局部环境光遮蔽和短距离漫反射回光。第一人称手部和界面随后绘制。低画质保留静态立面烘焙，跳过屏幕空间遮蔽、校园反射采样和远场投影。
 
+## 天空与光影
+
+两套天空使用 [Poly Haven 的 CC0 资产](https://polyhaven.com/license)。原摄为 Greg Zaal，纯天空处理为 Jarod Guest。它们只提供天空和云层，没有用于推断南充本地的建筑、天气或太阳方位。
+
+| 游戏时段 | 纯天空原图 | 使用方式 |
+| --- | --- | --- |
+| 晴天下午 | [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) | 从原图测得太阳高度约 38°，保留高空碎云和蓝天 |
+| 黄昏傍晚 | [Table Mountain 1](https://polyhaven.com/a/table_mountain_1_puresky) | 将低角度日出实拍的云层用于傍晚，重新校准太阳高度、方向和色温 |
+
+两张 4K HDR 全景只取上半球，游戏里通过 `src/baita-sky.js` 离线读取。要复现资源，请从上述页面下载原始 4K Radiance HDR，保留文件名，安装支持 HDR 和 WebP 的 FFmpeg，在工程根目录运行 `node tools/baita-sky.cjs <原图目录>`。工具按太阳亮度定位光源，在压缩前统一处理三个颜色通道的高光。天空使用轻微的云层漂移，日照方向固定。未模拟实时天气、体积云或云影。
+
+光照调整保留了原有太阳方向和球场布局。高画质按遮挡物与地面的距离估算投影软边，支持的设备会在多重采样后再压缩高光。低画质保留实拍天空，使用基础阴影。手和手中的球共用场地太阳光和阴影贴图，出手前后的明暗随场地变化。HUD 在画面调色后绘制。
+
 ## 复测
 
 开发机安装项目依赖和 Edge 后可运行以下命令。

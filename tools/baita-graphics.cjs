@@ -46,6 +46,18 @@ process.chdir(path.join(__dirname,'..'));
          coast.setSpot(index);
          me.set(-1.5,0,6.92);yaw=.165;pitch=.12;lookWait=1;selectPracticeRim();
          nextShadow=0;frame(last);
+         // The sun must stay aligned to the sky even when a court is
+         // reversed. Releasing the ball cannot introduce a lighting cut.
+         const u=coast.sky.material.uniforms,sky=baitaSky[Number(coast.dusk)];
+         const solar=u.solar.value,registration=u.registration.value;
+         const azimuth=registration.x+Math.atan2(solar.x,-solar.z)/(2*Math.PI);
+         const altitude=Math.atan(Math.tan(Math.asin(solar.y))*registration.y);
+         if(Math.abs(azimuth-sky.azimuth)>1e-6||Math.abs(altitude-sky.elevation)>1e-6||
+            u.clouds.value.image.src!==sky.src)throw Error('Incorrect sky at '+index);
+         const direction=solar.clone().transformDirection(coast.sky.matrixWorld)
+           .transformDirection(camera.matrixWorldInverse);
+         if(direction.distanceTo(key.position)>1e-5||key.castShadow!==renderer.shadowMap.enabled||
+            (key.castShadow&&key.shadow.map!==coast.sun.shadow.map))throw Error('Inconsistent foreground at '+index);
          gl.readPixels(32,32,32,32,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
          const avg=pixels.reduce((a,v,i)=>a+(i%4===3?0:v),0)/3072;
          if(avg<3||avg>251||gl.getError()!==0)throw Error('Invalid frame at '+index);
